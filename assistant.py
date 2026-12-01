@@ -491,7 +491,9 @@ def compact_precipitation_text(report: ForecastReport) -> str:
                 interval = interval[:-1]
             kept_hours += interval
         if kept_hours:
-            return f'{precipitation["emoji_active"]} {precipitation["name"]} {format_hours(kept_hours)}'
+            heaviest = max(report["precipitation_amounts"].get(hour, 0.0) for hour in kept_hours)
+            _, label = precipitation_level(heaviest, precipitation["name"])
+            return f'{precipitation["emoji_active"]} {label.lower()} {format_hours(kept_hours)}'
         return f'{precipitation["emoji_active"]} light {precipitation["name"]} {format_hours(hours)}'
     if report["precipitation_window_hours"]:
         window_hours = bridge_gaps(report["precipitation_window_hours"], constants.max_bridge_gap_hours)
@@ -752,12 +754,14 @@ def precipitation_conditions(
     dry = hours_without_rain(rainy_hours, from_hour)
     mostly_rainy = len(rainy_hours) >= len(dry) and len(rainy_hours) >= constants.min_mostly_rainy_hours
     if mostly_rainy:
+        heaviest = max(amounts.get(hour, 0.0) for hour in rainy_hours)
+        intensity = f"Light {name}" if heaviest < constants.moderate_rain_rate else name.capitalize()
         if len(dry) >= 2:
-            text = f"{name.capitalize()} most of the day"
+            text = f"{intensity} most of the day"
         elif from_hour:
-            text = f"{name.capitalize()} for the rest of the day"
+            text = f"{intensity} for the rest of the day"
         else:
-            text = f"{name.capitalize()} all day"
+            text = f"{intensity} all day"
         return [WeatherCondition(kind="rain", emoji=active, text=text, details=details,
                                  symbol=precipitation_symbol(rainy_hours, amounts, thunder_hours, name))]
 
