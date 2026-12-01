@@ -186,6 +186,8 @@ def forecast_payload(report: assistant.ForecastReport) -> dict:
         min_moderate_total_hours=constants.min_significant_moderate_wind_total_hours,
     )
     for condition in conditions:
+        if condition.symbol:
+            condition.icon = _symbol_icon(condition.symbol)
         for line in condition.details:
             if condition.kind != "wind":
                 line["icon"] = _symbol_icon(line["symbol"])

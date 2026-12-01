@@ -335,7 +335,14 @@ function conditionList(items) {
 
     const mark = document.createElement('span');
     mark.className = 'condition-mark';
-    mark.textContent = item.emoji;
+    if (item.icon) {
+      const icon = document.createElement('img');
+      icon.src = item.icon;
+      icon.alt = '';
+      mark.append(icon);
+    } else {
+      mark.textContent = item.emoji;
+    }
 
     const text = document.createElement('span');
     for (const part of item.text.split(/([↓↙←↖↑↗→↘])/)) {

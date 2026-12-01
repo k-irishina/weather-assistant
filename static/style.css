@@ -667,6 +667,13 @@ optgroup {
   text-align: center;
 }
 
+/* weather icon sized like emojis */
+.conditions .condition-mark img {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.25em;
+}
+
 .condition-details {
   flex: 1;
 }
