@@ -447,8 +447,6 @@ async function loadForecast(day = 'today') {
       headingRow.append(dayFlipButton('‹ Today', 'today'));
     }
 
-    const weekWasOpen = Boolean(els.forecast.querySelector('.week-preview[open]'));
-
     els.forecast.classList.remove('page-flip');
     void els.forecast.offsetWidth;
     els.forecast.replaceChildren(
@@ -460,7 +458,10 @@ async function loadForecast(day = 'today') {
     if (data.week && data.week.length) {
       const weekPreview = document.createElement('details');
       weekPreview.className = 'period-hours week-preview';
-      weekPreview.open = weekWasOpen;
+      weekPreview.open = localStorage.getItem('weather-assistant-week-open') === 'yes';
+      weekPreview.ontoggle = () => {
+        localStorage.setItem('weather-assistant-week-open', weekPreview.open ? 'yes' : 'no');
+      };
       const summary = document.createElement('summary');
       summary.textContent = `Next ${data.week.length} days`;
       weekPreview.append(summary, hourStrip(data.week));

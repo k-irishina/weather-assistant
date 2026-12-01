@@ -119,15 +119,22 @@ def week_preview(area_obj: area.Area) -> list[dict]:
             steps_by_day.setdefault(local_day, []).append(entry)
 
     week = []
+    sun_times = rcf.fetch_sunset_sunrise_for_area(area_obj)
     for days_ahead in range(1, 8):
         day = area_obj.region.today() + timedelta(days=days_ahead)
         steps = steps_by_day.get(day, [])
         if len(steps) < 4:
             break
-        bases = [split_symbol(step["next_6_hours"]["symbol_code"])[0] for step in steps]
-        counts = Counter(bases)
+        daytime_bases = []
+        for step in steps:
+            start_hour = parse_utc(step["forecast_time"]).astimezone(area_obj.region.timezone).hour
+            daylight = daylight_minutes(
+                start_hour, start_hour + 5, sun_times["sunrise_time"], sun_times["sunset_time"])
+            if daylight >= 30:
+                daytime_bases.append(split_symbol(step["next_6_hours"]["symbol_code"])[0])
+        counts = Counter(daytime_bases)
         tied = [base for base in counts if counts[base] == max(counts.values())]
-        midday_base = bases[2]
+        midday_base = split_symbol(steps[2]["next_6_hours"]["symbol_code"])[0]
         week.append({
             "day": day,
             "avg_temperature": mean(step["air_temperature"] for step in steps),

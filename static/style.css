@@ -243,7 +243,7 @@ h2 {
 #settings-details > summary {
   display: flex;
   align-items: center;
-  min-height: 2.25rem;
+  min-height: 1.5rem;
   cursor: pointer;
   list-style: none;
 }
@@ -262,7 +262,7 @@ h2 {
 }
 
 #settings-details[open] > summary {
-  margin-bottom: .9rem;
+  margin-bottom: .5rem;
 }
 
 /* Folded settings summary */
