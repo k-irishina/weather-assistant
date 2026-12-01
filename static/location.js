@@ -7,8 +7,8 @@ const locationRequestText = document.getElementById('location-request-text');
 // rounded to about 1km
 let requestedPlace = null;
 
-function locateMe() {
-  els.areaNote.textContent = 'Finding your location…';
+function locateMe(useArea, note) {
+  note.textContent = 'Finding your location…';
   locationRequest.hidden = true;
   navigator.geolocation.getCurrentPosition(async (position) => {
     requestedPlace = {
@@ -24,19 +24,20 @@ function locateMe() {
       if (!res.ok) throw new Error(`server said ${res.status}`);
       const { area, area_name: areaName, distance_km: distanceKm } = await res.json();
       if (area === null) {
-        els.areaNote.textContent = '';
+        note.textContent = '';
         showLocationRequest("Your location isn't supported yet - would you like to request for it to be added?");
+        settingsDetails.open = true;
+        locationRequest.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
       }
-      els.areaSelect.value = area;
-      await changeArea(area);
-      els.areaNote.textContent = `Closest: ${areaName}, ${distanceKm} km away. ${els.areaNote.textContent}`;
+      await useArea(area);
+      note.textContent = `Closest: ${areaName}, ${distanceKm} km away. ${note.textContent}`;
       if (distanceKm >= 3) showLocationRequest('Want a more accurate location? Send a request.');
     } catch (err) {
-      els.areaNote.textContent = `Could not find the closest location: ${err.message}`;
+      note.textContent = `Could not find the closest location: ${err.message}`;
     }
   }, () => {
-    els.areaNote.textContent = 'Could not get your location. Check that location access is allowed.';
+    note.textContent = 'Could not get your location. Check that location access is allowed.';
   });
 }
 
@@ -74,6 +75,6 @@ async function sendLocationRequest() {
   }
 }
 
-locateButton.onclick = locateMe;
+locateButton.onclick = () => locateMe(changeArea, els.areaNote);
 locationRequestButton.onclick = sendLocationRequest;
 locationRequestClose.onclick = () => { locationRequest.hidden = true; };

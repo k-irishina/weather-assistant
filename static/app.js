@@ -1,7 +1,12 @@
 const PUSH_ENABLED = true;
 
 const els = {
-  place: document.getElementById('place'),
+  placeName: document.getElementById('place-name'),
+  placeSun: document.getElementById('place-sun'),
+  placeSelect: document.getElementById('place-select'),
+  placeNote: document.getElementById('place-note'),
+  backToSavedArea: document.getElementById('back-to-saved-area'),
+  settingsSummary: document.getElementById('settings-summary'),
   forecast: document.getElementById('forecast'),
   warnings: document.getElementById('warnings'),
   rain: document.getElementById('rain'),
@@ -86,6 +91,32 @@ async function setUpAreas() {
   }
   els.areaSelect.replaceChildren(...groups.values());
   els.areaSelect.onchange = () => changeArea(Number(els.areaSelect.value));
+
+  const locateOption = document.createElement('option');
+  locateOption.value = 'locate';
+  locateOption.textContent = '📍 Use my location';
+  els.placeSelect.replaceChildren(locateOption, ...els.areaSelect.cloneNode(true).children);
+  els.placeSelect.value = selectedArea;
+  els.placeSelect.onchange = () => {
+    if (els.placeSelect.value === 'locate') {
+      // back to the current place so picking "use my location" again still fires
+      els.placeSelect.value = selectedArea;
+      locateMe(viewAreaTemporarily, els.placeNote);
+    } else {
+      viewAreaTemporarily(Number(els.placeSelect.value));
+    }
+  };
+  els.backToSavedArea.onclick = () => viewAreaTemporarily(Number(els.areaSelect.value));
+  updateSettingsSummary();
+}
+
+async function viewAreaTemporarily(areaId) {
+  selectedArea = areaId;
+  els.placeNote.textContent = '';
+  els.backToSavedArea.textContent = `Back to ${els.areaSelect.selectedOptions[0].textContent}`;
+  els.backToSavedArea.hidden = areaId === Number(els.areaSelect.value);
+  await loadForecast();
+  await loadNearTermForecast();
 }
 
 
@@ -146,7 +177,10 @@ async function loadWarnings() {
 async function changeArea(areaId) {
   selectedArea = areaId;
   rememberArea(areaId);
+  els.areaSelect.value = areaId;
   els.areaNote.textContent = '';
+  els.placeNote.textContent = '';
+  els.backToSavedArea.hidden = true;
   await loadForecast();
   await loadNearTermForecast();
 
@@ -381,7 +415,9 @@ async function loadForecast(day = 'today') {
       span.append(icon, ` ${hour}`);
       return span;
     });
-    els.place.replaceChildren(`${data.area} · `, sunrise, ' ', sunset);
+    els.placeName.textContent = data.area;
+    els.placeSun.replaceChildren(' · ', sunrise, ' ', sunset);
+    els.placeSelect.value = selectedArea;
 
     const dayLabel = shortDate(data.day);
     const heading = document.createElement('p');
@@ -428,7 +464,8 @@ async function loadForecast(day = 'today') {
     loadWarnings();
     forecastLoadedAt = Date.now();
   } catch (err) {
-    els.place.textContent = '';
+    els.placeName.textContent = '';
+    els.placeSun.textContent = '';
     els.forecast.textContent = `Could not load the forecast (${err.message}).`;
   } finally {
     els.forecast.setAttribute('aria-busy', 'false');
@@ -593,11 +630,21 @@ async function loadNearTermForecast() {
 }
 
 const STALE_AFTER_MS = 15 * 60 * 1000;
+const TEMPORARY_AREA_MS = 30 * 60 * 1000;
+let hiddenAt = 0;
 
 function refreshIfStale() {
+  if (document.visibilityState === 'hidden') hiddenAt = Date.now();
   if (document.visibilityState !== 'visible') return;
-  showPhoto(true);
   const now = Date.now();
+  // back to showing the saved place after being away
+  const showingTemporaryArea = !els.backToSavedArea.hidden;
+  if (showingTemporaryArea && now - hiddenAt > TEMPORARY_AREA_MS) {
+    selectedArea = Number(els.areaSelect.value);
+    els.backToSavedArea.hidden = true;
+    els.placeNote.textContent = '';
+  }
+  showPhoto(true);
   if (now - forecastLoadedAt > STALE_AFTER_MS) {
     loadForecast(forecastDay);
     // also records last_seen for push subscribers
@@ -810,6 +857,7 @@ function showSubscribed() {
   };
   updatePushSummary();
   els.pushSettings.hidden = false;
+  updateSettingsSummary();
   showSubscriptionOptions();
 }
 
@@ -838,6 +886,7 @@ function showUnsubscribed() {
   els.rainAlerts.hidden = true;
   els.morningTime.hidden = true;
   els.weekendMorning.hidden = true;
+  updateSettingsSummary();
 }
 
 function renderRainAlerts(enabled) {
@@ -1188,6 +1237,23 @@ els.aboutToggle.onclick = () => {
     }
   }
 };
+
+const SETTINGS_OPEN_KEY = 'weather-assistant-settings-open';
+const settingsDetails = document.getElementById('settings-details');
+settingsDetails.open = localStorage.getItem(SETTINGS_OPEN_KEY) !== 'no';
+settingsDetails.ontoggle = () => {
+  localStorage.setItem(SETTINGS_OPEN_KEY, settingsDetails.open ? 'yes' : 'no');
+  updateSettingsSummary();
+};
+
+function updateSettingsSummary() {
+  const parts = [];
+  const mainArea = els.areaSelect.selectedOptions[0];
+  if (mainArea) parts.push(mainArea.textContent);
+  if (!els.pushSettings.hidden) parts.push('🔔 On');
+  if (!els.button.hidden) parts.push('🔕 Off');
+  els.settingsSummary.textContent = parts.join(' · ');
+}
 
 showInAppBanner();
 loadChangelog();

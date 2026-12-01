@@ -596,26 +596,29 @@ def wind_conditions(
     if items:
         groups = []
         for hour, reading in sorted(wind_by_hour.items()):
-            if current_hour is not None and hour < current_hour:
+            if reading.speed is None or (current_hour is not None and hour < current_hour):
                 continue
-            strength = constants.wind_strength(reading.speed, reading.gust, reading.percentile_90)
-            key = (wind_arrow([hour], wind_by_hour), strength)
-            if groups and groups[-1][0] == key:
-                groups[-1][1].append(hour)
+            together = (groups[-1] if groups else []) + [hour]
+            speeds = [round(float(wind_by_hour[h].speed)) for h in together]
+            gusts = [round(float(wind_by_hour[h].gust)) for h in together if wind_by_hour[h].gust is not None]
+            if groups and max(speeds) - min(speeds) <= 1 and (not gusts or max(gusts) - min(gusts) <= 1):
+                groups[-1].append(hour)
             else:
-                groups.append((key, [hour]))
-        for (arrow, strength), hours in groups:
-            speeds = [float(wind_by_hour[hour].speed) for hour in hours if wind_by_hour[hour].speed is not None]
-            gusts = [float(wind_by_hour[hour].gust) for hour in hours if wind_by_hour[hour].gust is not None]
-            if not speeds:
-                continue
+                groups.append([hour])
+
+        strength_order = [constants.CALM, constants.MODERATE, constants.STRONG]
+        for hours in groups:
+            readings = [wind_by_hour[hour] for hour in hours]
+            speeds = [float(reading.speed) for reading in readings]
+            gusts = [float(reading.gust) for reading in readings if reading.gust is not None]
             from_degrees = wind_from_degrees(hours, wind_by_hour)
             items[-1].details.append({
                 "hours": f"{hours[0].hour}" if len(hours) == 1 else f"{hours[0].hour}–{hours[-1].hour}",
                 "degrees": None if from_degrees is None else round(from_degrees),
                 "speed": round(sum(speeds) / len(speeds)),
                 "gust": round(max(gusts)) if gusts else None,
-                "strength": strength,
+                "strength": max((constants.wind_strength(reading.speed, reading.gust, reading.percentile_90)
+                                 for reading in readings), key=strength_order.index),
             })
     return items
 

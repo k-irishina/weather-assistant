@@ -39,7 +39,12 @@
         </div>
       </div>
       <h1>Weather Assistant</h1>
-      <p class="place" id="place">Loading…</p>
+      <p class="place" id="place">
+        <span class="place-picker"><span id="place-name">Loading…</span><select id="place-select"
+            aria-label="View another place"></select></span><span id="place-sun"></span>
+      </p>
+      <button id="back-to-saved-area" class="secondary" type="button" hidden></button>
+      <p class="muted" id="place-note"></p>
     </header>
 
     <section id="in-app" class="card in-app" hidden>
@@ -102,64 +107,72 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2>Location</h2>
-      <label class="sr-only" for="area-select">Forecast location</label>
-      <div class="location-row">
-        <select id="area-select">
-          <option>Loading…</option>
-        </select>
-        <button id="locate-button" class="icon-button" type="button" aria-label="Use my location"
-          title="Use my location"><span class="locate-icon" aria-hidden="true"></span></button>
-      </div>
-      <div id="location-request" hidden>
-        <p><span id="location-request-text"></span>
-          <small class="muted">Approximate location will be sent to our server without any of your personal data.</small>
-        </p>
-        <button id="location-request-button" type="button">Send request</button>
-        <button id="location-request-close" class="secondary" type="button">Not now</button>
-      </div>
-      <p class="muted" id="area-note"></p>
-    </section>
-
-    <section id="notifications" class="card">
-      <h2>Notifications</h2>
-      <p class="muted" id="push-status">Checking…</p>
-      <button id="push-button" hidden></button>
-      <details id="push-settings" hidden>
-        <summary>
-          <span id="push-summary">🔔 On</span>
-          <span class="summary-action">Settings</span>
-        </summary>
-        <div class="settings">
-          <div class="setting">
-            <label for="push-toggle">Notifications</label>
-            <input id="push-toggle" class="switch" type="checkbox" role="switch" checked>
-          </div>
-          <div id="morning-time" class="setting" hidden>
-            <label for="morning-time-select">Morning forecast at</label>
-            <select id="morning-time-select"></select>
-          </div>
-          <div id="weekend-morning" class="setting" hidden>
-            <label for="weekend-morning-toggle">On weekends too?</label>
-            <input id="weekend-morning-toggle" class="switch" type="checkbox" role="switch">
-          </div>
-          <div id="rain-alerts" class="setting" hidden>
-            <label for="rain-alerts-toggle">Rain notifications</label>
-            <input id="rain-alerts-toggle" class="switch" type="checkbox" role="switch">
+    <section id="settings" class="card">
+      <details id="settings-details" open>
+        <summary><h2>
+          <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings</h2><span class="muted" id="settings-summary"></span></summary>
+        <div class="location-setting">
+          <label class="settings-title" for="area-select">Main location</label>
+          <div class="location-row">
+            <select id="area-select" aria-describedby="area-hint">
+              <option>Loading…</option>
+            </select>
+            <button id="locate-button" class="icon-button" type="button" aria-label="Use my location"
+              title="Use my location"><span class="locate-icon" aria-hidden="true"></span></button>
           </div>
         </div>
-        <button id="test-button" class="secondary" hidden>Test notification</button>
+        <p class="muted settings-hint" id="area-hint">The app and notifications follow the main location. To temporarily check
+          another location's forecast, tap the place name at the top of the page.</p>
+        <div id="location-request" hidden>
+          <p><span id="location-request-text"></span>
+            <small class="muted">Approximate location will be sent to our server without any of your personal data.</small>
+          </p>
+          <button id="location-request-button" type="button">Send request</button>
+          <button id="location-request-close" class="secondary" type="button">Not now</button>
+        </div>
+        <p class="muted" id="area-note"></p>
+
+        <div id="notifications">
+          <h3 class="settings-title">Notifications</h3>
+          <p class="muted" id="push-status">Checking…</p>
+          <button id="push-button" hidden></button>
+          <details id="push-settings" hidden>
+            <summary>
+              <span id="push-summary">🔔 On</span>
+              <span class="summary-action">Edit</span>
+            </summary>
+            <div class="settings">
+              <div class="setting">
+                <label for="push-toggle">Notifications</label>
+                <input id="push-toggle" class="switch" type="checkbox" role="switch" checked>
+              </div>
+              <div id="morning-time" class="setting" hidden>
+                <label for="morning-time-select">Morning forecast at</label>
+                <select id="morning-time-select"></select>
+              </div>
+              <div id="weekend-morning" class="setting" hidden>
+                <label for="weekend-morning-toggle">On weekends too?</label>
+                <input id="weekend-morning-toggle" class="switch" type="checkbox" role="switch">
+              </div>
+              <div id="rain-alerts" class="setting" hidden>
+                <label for="rain-alerts-toggle">Rain notifications</label>
+                <input id="rain-alerts-toggle" class="switch" type="checkbox" role="switch">
+              </div>
+            </div>
+            <button id="test-button" class="secondary" hidden>Test notification</button>
+          </details>
+          <div id="ios-help" hidden>
+            <p>On iPhone and iPad, notifications only work once this page is on your
+              Home Screen:</p>
+            <ol>
+              <li id="ios-share-step">Tap <strong>Share</strong> in your browser</li>
+              <li>Choose <strong>Add to Home Screen</strong></li>
+              <li>Open it from the new icon and enjoy!</li>
+            </ol>
+          </div>
+        </div>
       </details>
-      <div id="ios-help" hidden>
-        <p>On iPhone and iPad, notifications only work once this page is on your
-          Home Screen:</p>
-        <ol>
-          <li id="ios-share-step">Tap <strong>Share</strong> in your browser</li>
-          <li>Choose <strong>Add to Home Screen</strong></li>
-          <li>Open it from the new icon and enjoy!</li>
-        </ol>
-      </div>
     </section>
 
     <footer>
