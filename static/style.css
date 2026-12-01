@@ -240,7 +240,7 @@ h2 {
 }
 
 /* Settings card hideable */
-#settings-details summary {
+#settings-details > summary {
   display: flex;
   align-items: center;
   min-height: 2.25rem;
@@ -248,18 +248,18 @@ h2 {
   list-style: none;
 }
 
-#settings-details summary::-webkit-details-marker {
+#settings-details > summary::-webkit-details-marker {
   display: none;
 }
 
-#settings-details summary h2 {
+#settings-details > summary h2 {
   display: flex;
   align-items: center;
   gap: .45rem;
   margin: 0;
 }
 
-#settings-details[open] summary {
+#settings-details[open] > summary {
   margin-bottom: .9rem;
 }
 
@@ -301,19 +301,16 @@ h2 {
 }
 
 .place {
+  position: relative;
   margin: .25rem 0 0;
   color: var(--ink);
   font-size: .9rem;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .place-icon {
   color: var(--ink);
-}
-
-.place-picker {
-  position: relative;
-  cursor: pointer;
 }
 
 .place-picker::after {
@@ -819,7 +816,6 @@ body.glitter-mode .new-badge {
 #push-settings summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: .75rem;
   min-height: 2.75rem;
   cursor: pointer;
@@ -832,35 +828,6 @@ body.glitter-mode .new-badge {
 
 .summary-part {
   white-space: nowrap;
-}
-
-.summary-action {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  line-height: 1.5rem;
-  color: var(--muted);
-  font-size: .9rem;
-  font-weight: 600;
-}
-
-/* a chevron that points down when closed and up when open */
-.summary-action::after {
-  content: "";
-  flex: none;
-  width: .5rem;
-  height: .5rem;
-  margin: 0 .2rem .2rem 0;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(45deg);
-  transition: transform .2s ease;
-}
-
-#push-settings[open] .summary-action::after {
-  margin: .2rem .2rem 0 0;
-  transform: rotate(-135deg);
 }
 
 #test-button {
@@ -890,7 +857,8 @@ body.glitter-mode .new-badge {
 .temp-period summary::after,
 .condition-details summary::after,
 .warning summary::after,
-#settings-details summary::after {
+#settings-details > summary::after,
+#push-settings summary::after {
   content: "";
   flex: none;
   width: .45rem;
@@ -905,9 +873,17 @@ body.glitter-mode .new-badge {
 .temp-period[open] summary::after,
 .condition-details[open] summary::after,
 .warning[open] summary::after,
-#settings-details[open] summary::after {
+#settings-details[open] > summary::after,
+#push-settings[open] summary::after {
   margin: .2rem .25rem 0 auto;
   transform: rotate(-135deg);
+}
+
+#settings-details > summary::after,
+#settings-details[open] > summary::after,
+#push-settings summary::after,
+#push-settings[open] summary::after {
+  margin-right: .1rem;
 }
 
 .temp-hours {
@@ -1045,22 +1021,6 @@ body.glitter-mode #about-toggle.has-news::after {
   display: flex;
   gap: .5rem;
   align-items: center;
-}
-
-.location-setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: .75rem;
-  row-gap: .5rem;
-}
-
-.location-setting .settings-title {
-  margin: 0;
-}
-
-.location-setting .location-row {
-  flex: 1 1 11rem;
 }
 
 .location-row select {

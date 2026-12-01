@@ -112,15 +112,13 @@
         <summary><h2>
           <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings</h2><span class="muted" id="settings-summary"></span></summary>
-        <div class="location-setting">
-          <label class="settings-title" for="area-select">Main location</label>
-          <div class="location-row">
-            <select id="area-select" aria-describedby="area-hint">
-              <option>Loading…</option>
-            </select>
-            <button id="locate-button" class="icon-button" type="button" aria-label="Use my location"
-              title="Use my location"><span class="locate-icon" aria-hidden="true"></span></button>
-          </div>
+        <label class="settings-title" for="area-select">Main location</label>
+        <div class="location-row">
+          <select id="area-select" aria-describedby="area-hint">
+            <option>Loading…</option>
+          </select>
+          <button id="locate-button" class="icon-button" type="button" aria-label="Use my location"
+            title="Use my location"><span class="locate-icon" aria-hidden="true"></span></button>
         </div>
         <p class="muted settings-hint" id="area-hint">The app and notifications follow the main location. To temporarily check
           another location's forecast, tap the place name at the top of the page.</p>
@@ -140,7 +138,6 @@
           <details id="push-settings" hidden>
             <summary>
               <span id="push-summary">🔔 On</span>
-              <span class="summary-action">Edit</span>
             </summary>
             <div class="settings">
               <div class="setting">
