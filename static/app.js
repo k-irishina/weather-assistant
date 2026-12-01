@@ -374,8 +374,8 @@ function conditionList(items) {
           icon.src = line.icon;
           icon.alt = line.label;
           icon.title = line.label;
-          icon.width = 36;
-          icon.height = 36;
+          icon.width = 34;
+          icon.height = 34;
           lineItem.append(icon, `${line.hours} · ${line.amount}`);
           lines.append(lineItem);
         }
@@ -423,7 +423,7 @@ async function loadForecast(day = 'today') {
       return span;
     });
     els.placeName.textContent = data.area;
-    els.placeSun.replaceChildren(' · ', sunrise, ' ', sunset);
+    els.placeSun.replaceChildren(' ', sunrise, ' ', sunset);
     els.placeSelect.value = selectedArea;
 
     const dayLabel = shortDate(data.day);
@@ -433,7 +433,7 @@ async function loadForecast(day = 'today') {
     if (data.updated_at) {
       const updated = document.createElement('span');
       updated.className = 'muted updated-note';
-      updated.textContent = `Updated ${data.updated_at}`;
+      updated.textContent = `updated ${data.updated_at}`;
       heading.append(updated);
     }
 
@@ -679,7 +679,7 @@ els.rainInfoToggle.onclick = () => {
 };
 
 function renderRainStrip(data) {
-  els.rainUpdated.textContent = `Updated ${data.updated_at}`;
+  els.rainUpdated.textContent = `updated ${data.updated_at}`;
   els.rainLegend.replaceChildren(...data.legend.map(({ level, text }) => {
     const item = document.createElement('li');
     const swatch = document.createElement('span');

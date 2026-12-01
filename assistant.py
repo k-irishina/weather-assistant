@@ -429,21 +429,19 @@ def format_forecast_text_short(report: ForecastReport, alerts=()) -> str:
         for _, key, _ in temperature_periods
     )
 
-    colour_emoji = {"red": "🔴", "orange": "🟠", "yellow": "🟡"}
-    important_alerts = list(dict.fromkeys(
-        f"{colour_emoji[alert.color]} {alert.name.lower()} alert"
-        for alert in sorted(alerts, key=lambda alert: alert.color != "red")
-        if alert.color in ("red", "orange")
-    ))
-    yellow = list(dict.fromkeys(f"🟡 {alert.name.lower()} alert" for alert in alerts if alert.color == "yellow"))
+    parts = [temp_part, compact_precipitation_text(report)]
 
-    lines = [" ".join([temp_part, compact_precipitation_text(report), *important_alerts])]
-    if yellow:
-        lines.append(" ".join(yellow))
+    colour_emoji = {"red": "🔴", "orange": "🟠", "yellow": "🟡"}
+    shown_alerts = [alert for alert in alerts if alert.color in colour_emoji]
+    shown_alerts.sort(key=lambda alert: list(colour_emoji).index(alert.color))
+    if shown_alerts:
+        parts.append(" ".join(dict.fromkeys(
+            f"{colour_emoji[alert.color]} {alert.name.lower()} alert" for alert in shown_alerts
+        )))
 
     if report["sunny_times"]:
         sunny_hours = bridge_gaps(sorted(report["sunny_times"]), constants.max_bridge_gap_hours)
-        lines.append(f"🌞 {format_hours(sunny_hours)}")
+        parts.append(f"🌞 {format_hours(sunny_hours)}")
 
     windy_hours = sorted({
         hour for hour, reading in report["wind_by_hour"].items()
@@ -452,8 +450,10 @@ def format_forecast_text_short(report: ForecastReport, alerts=()) -> str:
     })
     if windy_hours:
         windy_hours = bridge_gaps(windy_hours, constants.max_bridge_gap_hours)
-        lines.append(f"💨 {format_hours(windy_hours)}")
+        parts.append(f"💨 {format_hours(windy_hours)}")
 
+    # two parts per line keeps the push short
+    lines = [" ".join(parts[start:start + 2]) for start in range(0, len(parts), 2)]
     return "\n".join(lines)
 
 
@@ -692,14 +692,21 @@ def format_hour(hour) -> str:
 def format_temperature(value) -> str:
     return "no data" if value is None else f"{value} °C"
 
-def precipitation_symbol(hours, amounts: dict, thunder_hours, icon_name: str) -> str:
+def precipitation_level(amount: float, name: str) -> tuple[str, str]:
+    icon_name = name if name in ("snow", "sleet") else "rain"
+    if amount >= constants.heavy_rain_rate:
+        return f"heavy{icon_name}", f"Heavy {name}"
+    if constants.moderate_rain_rate <= amount < constants.heavy_rain_rate:
+        return icon_name, name.capitalize()
+    if constants.rain_starting_rate <= amount < constants.moderate_rain_rate:
+        return f"light{icon_name}", f"Light {name}"
+    if amount < constants.rain_starting_rate:
+        return f"light{icon_name}", "Drizzle" if name == "rain" else f"Very light {name}"
+
+
+def precipitation_symbol(hours, amounts: dict, thunder_hours, name: str) -> str:
     heaviest = max((amounts.get(hour, 0.0) for hour in hours), default=0.0)
-    if heaviest >= constants.heavy_rain_rate:
-        symbol = f"heavy{icon_name}"
-    if constants.moderate_rain_rate <= heaviest < constants.heavy_rain_rate:
-        symbol = icon_name
-    if heaviest < constants.moderate_rain_rate:
-        symbol = f"light{icon_name}"
+    symbol, _ = precipitation_level(heaviest, name)
     if any(hour in thunder_hours for hour in hours):
         symbol += "andthunder"
     return symbol
@@ -714,25 +721,9 @@ def precipitation_conditions(
 
     rainy_hours = set(highprcpt) | set(potentialprcpt)
 
-    icon_name = name if name in ("snow", "sleet") else "rain"
-    heavy = (f"heavy{icon_name}", f"Heavy {name}", "heavy")
-    moderate = (icon_name, name.capitalize(), name)
-    light = (f"light{icon_name}", f"Light {name}", "light")
-    drizzle = (f"light{icon_name}", "Drizzle" if name == "rain" else f"Very light {name}",
-               "drizzle" if name == "rain" else "very light")
-
     stretches = []
     for hour in sorted(rainy_hours):
-        amount = amounts.get(hour, 0.0)
-        if amount >= constants.heavy_rain_rate:
-            level = heavy
-        if constants.moderate_rain_rate <= amount < constants.heavy_rain_rate:
-            level = moderate
-        if constants.rain_starting_rate <= amount < constants.moderate_rain_rate:
-            level = light
-        # a 0 mm median still counts
-        if amount < constants.rain_starting_rate:
-            level = drizzle
+        level = precipitation_level(amounts.get(hour, 0.0), name)
         continues_stretch = (
             stretches and stretches[-1]["level"] == level
             and stretches[-1]["hours"][-1].hour + 1 == hour.hour
@@ -744,12 +735,12 @@ def precipitation_conditions(
 
     details = []
     for stretch in stretches:
-        symbol, label, word = stretch["level"]
+        symbol, label = stretch["level"]
         average_mm = mean(amounts.get(hour, 0.0) for hour in stretch["hours"])
         amount = f"{average_mm:.1f} mm/h" if average_mm >= 0.05 else "<0.1 mm/h"
         details.append({
             "symbol": symbol, "label": label, "hours": format_hours(stretch["hours"], from_hour),
-            "amount": f"{amount} ({word})",
+            "amount": amount,
         })
     dry = hours_without_rain(rainy_hours, from_hour)
     mostly_rainy = len(rainy_hours) >= len(dry) and len(rainy_hours) >= constants.min_mostly_rainy_hours
@@ -761,7 +752,7 @@ def precipitation_conditions(
         else:
             text = f"{name.capitalize()} all day"
         return [WeatherCondition(kind="rain", emoji=active, text=text, details=details,
-                                 symbol=precipitation_symbol(rainy_hours, amounts, thunder_hours, icon_name))]
+                                 symbol=precipitation_symbol(rainy_hours, amounts, thunder_hours, name))]
 
     merged_likely, merged_possible = [], []
     for interval in split_into_intervals(sorted(rainy_hours)):
@@ -774,16 +765,18 @@ def precipitation_conditions(
     items = []
     if merged_likely:
         high = bridge_gaps(merged_likely, constants.max_bridge_gap_hours, blocked=possible_set)
+        heaviest = max(amounts.get(hour, 0.0) for hour in high)
+        _, label = precipitation_level(heaviest, name)
         items.append(WeatherCondition(
             kind="rain", emoji=active,
-            text=f"High chance of {name} {format_hours(high, from_hour)}",
-            symbol=precipitation_symbol(high, amounts, thunder_hours, icon_name)))
+            text=f"{label} {format_hours(high, from_hour)}",
+            symbol=precipitation_symbol(high, amounts, thunder_hours, name)))
     if merged_possible:
         possible = bridge_gaps(merged_possible, constants.max_bridge_gap_hours, blocked=high_set)
         items.append(WeatherCondition(
             kind="rain", emoji=active,
             text=f"Might {name} {format_hours(possible, from_hour)}.",
-            symbol=precipitation_symbol(possible, amounts, thunder_hours, icon_name)))
+            symbol=precipitation_symbol(possible, amounts, thunder_hours, name)))
     if items:
         items[0].details = details
         return items
@@ -797,7 +790,7 @@ def precipitation_conditions(
     return [WeatherCondition(
         kind="rain", emoji=active,
         text=f"Potential for {name}{span} ({round(window_probability)}% chance)",
-        symbol=precipitation_symbol(window_hours, amounts, thunder_hours, icon_name))]
+        symbol=precipitation_symbol(window_hours, amounts, thunder_hours, name))]
 
 
 def compose_precipitation_text(
