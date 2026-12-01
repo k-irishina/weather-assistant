@@ -367,9 +367,9 @@ function conditionList(items) {
           icon.src = line.icon;
           icon.alt = line.label;
           icon.title = line.label;
-          icon.width = 28;
-          icon.height = 28;
-          lineItem.append(icon, line.hours);
+          icon.width = 36;
+          icon.height = 36;
+          lineItem.append(icon, `${line.hours} · ${line.amount}`);
           lines.append(lineItem);
         }
         details.append(summary, lines);

@@ -702,18 +702,23 @@ def precipitation_conditions(
             heavy_hours.append(hour)
         if constants.moderate_rain_rate <= amount < constants.heavy_rain_rate:
             moderate_hours.append(hour)
-        # MET expects no rain at all in a 0 mm hour, nothing to list
-        if 0 < amount < constants.moderate_rain_rate:
+        if amount < constants.moderate_rain_rate:
             light_hours.append(hour)
-    # MET's weather icons for the three levels, f.ex "heavysnow"; plain precipitation uses the rain ones
+    # MET's weather icons for the three levels, f.ex "heavysnow", plain precipitation uses the rain ones
     icon_name = name if name in ("snow", "sleet") else "rain"
     details = []
-    if heavy_hours:
-        details.append({"symbol": f"heavy{icon_name}", "label": f"Heavy {name}", "hours": format_hours(heavy_hours, from_hour)})
-    if moderate_hours:
-        details.append({"symbol": icon_name, "label": name.capitalize(), "hours": format_hours(moderate_hours, from_hour)})
-    if light_hours:
-        details.append({"symbol": f"light{icon_name}", "label": f"Light {name}", "hours": format_hours(light_hours, from_hour)})
+    for level_hours, symbol, label, level in (
+        (heavy_hours, f"heavy{icon_name}", f"Heavy {name}", "heavy"),
+        (moderate_hours, icon_name, name.capitalize(), "moderate"),
+        (light_hours, f"light{icon_name}", f"Light {name}", "light"),
+    ):
+        if level_hours:
+            average_mm = mean(amounts.get(hour, 0.0) for hour in level_hours)
+            amount = f"{average_mm:.1f} mm/h" if average_mm >= 0.05 else "<0.1 mm/h"
+            details.append({
+                "symbol": symbol, "label": label, "hours": format_hours(level_hours, from_hour),
+                "amount": f"{amount} ({level})",
+            })
     dry = hours_without_rain(rainy_hours, from_hour)
     mostly_rainy = len(rainy_hours) >= len(dry) and len(rainy_hours) >= constants.min_mostly_rainy_hours
     if mostly_rainy:
