@@ -255,8 +255,10 @@ h2 {
 #settings-details > summary h2 {
   display: flex;
   align-items: center;
-  gap: .45rem;
+  gap: .4rem;
   margin: 0;
+  font-size: .9rem;
+  font-weight: 600;
 }
 
 #settings-details[open] > summary {
