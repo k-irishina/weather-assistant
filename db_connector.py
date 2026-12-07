@@ -555,6 +555,81 @@ def reuse_sun_times_for(area: area.Area, target_date: date) -> None:
         conn.commit()
 
 
+def sunset_forecast(area: area.Area, sunset: datetime) -> Optional[dict]:
+    with connpool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT forecast_created_at,
+                       forecast_data->>'cloud_area_fraction_low',
+                       forecast_data->>'cloud_area_fraction_medium',
+                       forecast_data->>'cloud_area_fraction_high',
+                       forecast_data->>'fog_area_fraction',
+                       forecast_data->'next_1_hours'->'details'->>'precipitation_amount'
+                FROM forecast_complete
+                WHERE area = %s
+                  AND forecast_time = %s
+                  AND forecast_created_at <= %s
+                ORDER BY forecast_created_at DESC, id DESC
+                LIMIT 1
+                """,
+                (
+                    area.id,
+                    sunset.replace(minute=0, second=0, microsecond=0),
+                    sunset - timedelta(hours=2),
+                ),
+            )
+            row = cur.fetchone()
+    if row is None:
+        return None
+    created_at, *values = row
+    low, medium, high, fog, precipitation = [None if value is None else float(value) for value in values]
+    return {
+        "forecast_created_at": created_at,
+        "clouds_low": low,
+        "clouds_medium": medium,
+        "clouds_high": high,
+        "fog": fog,
+        "precipitation_mm": precipitation,
+    }
+
+
+def save_sunset_rating(
+    area_id: int, for_date: date, rating: str, forecast: Optional[dict], verdict: Optional[str]
+) -> None:
+    forecast = forecast or {}
+    with connpool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO sunset_log(area, for_date, rating, forecast_created_at, clouds_low,
+                                       clouds_medium, clouds_high, fog, precipitation_mm, verdict)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (area, for_date) DO UPDATE SET
+                    rating = EXCLUDED.rating,
+                    forecast_created_at = EXCLUDED.forecast_created_at,
+                    clouds_low = EXCLUDED.clouds_low,
+                    clouds_medium = EXCLUDED.clouds_medium,
+                    clouds_high = EXCLUDED.clouds_high,
+                    fog = EXCLUDED.fog,
+                    precipitation_mm = EXCLUDED.precipitation_mm,
+                    verdict = EXCLUDED.verdict,
+                    rated_at = now()
+                """,
+                (
+                    area_id, for_date, rating,
+                    forecast.get("forecast_created_at"),
+                    forecast.get("clouds_low"),
+                    forecast.get("clouds_medium"),
+                    forecast.get("clouds_high"),
+                    forecast.get("fog"),
+                    forecast.get("precipitation_mm"),
+                    verdict,
+                ),
+            )
+        conn.commit()
+
+
 def toggle_updates(user_id) -> bool:
     with connpool.connection() as conn:
         with conn.cursor() as cur:

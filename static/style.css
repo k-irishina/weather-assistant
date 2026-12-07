@@ -75,6 +75,7 @@ body.glitter-mode::before {
    color and this also carries its own alpha for the translucency */
 body.glitter-mode .card,
 body.glitter-mode select,
+body.glitter-mode #sunset-date,
 body.glitter-mode .icon-button {
   background: color-mix(in srgb, var(--card) 75%, rgb(196 106 148 / 55%) 25%);
 }
@@ -176,7 +177,8 @@ body.photo-mode .header-buttons {
 }
 
 body.photo-mode .icon-button,
-body.photo-mode select {
+body.photo-mode select,
+body.photo-mode #sunset-date {
   background-color: color-mix(in srgb, var(--card) 30%, transparent);
   border-color: rgb(255 255 255 / 55%);
 }
@@ -456,7 +458,8 @@ footer {
   text-align: center;
 }
 
-select {
+select,
+#sunset-date {
   font: inherit;
   width: 100%;
   padding: .6rem .7rem;
@@ -721,6 +724,35 @@ optgroup {
 
 .setting {
   display: contents;
+}
+
+.sunset-ratings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: .6rem 0;
+}
+
+.sunset-ratings label {
+  padding: .35rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sunset-ratings input {
+  position: absolute;
+  opacity: 0;
+}
+
+.sunset-ratings label:has(input:checked) {
+  color: var(--bg);
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.sunset-ratings label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
 }
 
 .setting[hidden] {

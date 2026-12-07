@@ -90,3 +90,18 @@ CREATE TABLE location_requests(
              county_name text,
              area_added_at timestamptz,
              PRIMARY KEY (latitude, longitude));
+
+CREATE TABLE sunset_log(
+             id SERIAL PRIMARY KEY,
+             area integer NOT NULL,
+             for_date date NOT NULL,
+             rating text NOT NULL,
+             forecast_created_at timestamptz,
+             clouds_low numeric,
+             clouds_medium numeric,
+             clouds_high numeric,
+             fog numeric,
+             precipitation_mm numeric,
+             verdict text,
+             rated_at timestamptz NOT NULL DEFAULT now(),
+             UNIQUE (area, for_date));

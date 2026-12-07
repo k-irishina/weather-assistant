@@ -112,6 +112,18 @@
         <summary><h2>
           <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings</h2><span class="muted" id="settings-summary"></span></summary>
+        <div id="sunset-log" hidden>
+          <label class="settings-title" for="sunset-date">Sunset</label>
+          <input id="sunset-date" type="date">
+          <div class="sunset-ratings" role="radiogroup" aria-label="How was the sunset?">
+            <label><input type="radio" name="sunset-rating" value="grey">Grey</label>
+            <label><input type="radio" name="sunset-rating" value="ok">OK</label>
+            <label><input type="radio" name="sunset-rating" value="pretty">Pretty</label>
+            <label><input type="radio" name="sunset-rating" value="stunning">Stunning</label>
+          </div>
+          <button id="sunset-save" type="button" disabled>Save</button>
+          <p class="muted" id="sunset-status"></p>
+        </div>
         <label class="settings-title" for="area-select">Main location</label>
         <div class="location-row">
           <select id="area-select" aria-describedby="area-hint">

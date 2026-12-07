@@ -16,6 +16,10 @@ max_total_clouds_when_weighted = 80.0
 low_cloud_weight = 0.7
 medium_cloud_weight = 0.3
 
+min_sunset_lit_clouds = 30.0
+max_sunset_lit_clouds = 80.0
+max_sunset_low_clouds = 30.0
+
 # hourly precipitation probability %
 min_precipitation_probability = 20.0
 max_snow_wet_bulb = 0.5
@@ -134,4 +138,23 @@ def is_sunny(
     return (
         weighted < percentage_total_clouds
         and float(total) < max_total_clouds_when_weighted
+    )
+
+
+def is_colourful_sunset(
+    low: Optional[float],
+    medium: Optional[float],
+    high: Optional[float],
+    fog: Optional[float],
+    precipitation_mm: Optional[float],
+) -> bool:
+    if None in (low, medium, high, fog, precipitation_mm):
+        return False
+    # medium/high clouds catch the red light, low clouds and fog block it
+    lit_clouds = max(float(medium), float(high))
+    return (
+        min_sunset_lit_clouds <= lit_clouds <= max_sunset_lit_clouds
+        and float(low) < max_sunset_low_clouds
+        and float(fog) == 0
+        and float(precipitation_mm) == 0
     )

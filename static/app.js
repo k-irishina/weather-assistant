@@ -26,6 +26,10 @@ const els = {
   areaSelect: document.getElementById('area-select'),
   areaNote: document.getElementById('area-note'),
   testButton: document.getElementById('test-button'),
+  sunsetLog: document.getElementById('sunset-log'),
+  sunsetDate: document.getElementById('sunset-date'),
+  sunsetSave: document.getElementById('sunset-save'),
+  sunsetStatus: document.getElementById('sunset-status'),
   rainAlerts: document.getElementById('rain-alerts'),
   rainAlertsToggle: document.getElementById('rain-alerts-toggle'),
   morningTime: document.getElementById('morning-time'),
@@ -891,6 +895,7 @@ function showUnsubscribed() {
   els.pushSettings.hidden = true;
   els.pushSettings.open = false;
   els.testButton.hidden = true;
+  els.sunsetLog.hidden = true;
   els.rainAlerts.hidden = true;
   els.morningTime.hidden = true;
   els.weekendMorning.hidden = true;
@@ -933,6 +938,7 @@ async function showSubscriptionOptions() {
     els.testButton.disabled = false;
     els.testButton.textContent = 'Send a test notification';
     els.testButton.onclick = sendTestPush;
+    showSunsetLog();
   } catch (err) {
     console.warn('Could not check subscription options:', err);
   }
@@ -1007,6 +1013,40 @@ async function saveRainAlerts(enabled) {
   } finally {
     els.rainAlertsToggle.disabled = false;
     updatePushSummary();
+  }
+}
+
+function showSunsetLog() {
+  const today = new Date().toLocaleDateString('sv-SE');
+  els.sunsetDate.value = today;
+  els.sunsetDate.max = today;
+  els.sunsetLog.onchange = () => {
+    els.sunsetSave.disabled = !els.sunsetLog.querySelector('input[name="sunset-rating"]:checked');
+  };
+  els.sunsetSave.onclick = saveSunsetRating;
+  els.sunsetLog.hidden = false;
+}
+
+async function saveSunsetRating() {
+  const rating = els.sunsetLog.querySelector('input[name="sunset-rating"]:checked').value;
+  els.sunsetSave.disabled = true;
+  els.sunsetStatus.textContent = 'Saving…';
+  try {
+    const subscription = await registration.pushManager.getSubscription();
+    const res = await fetch('/api/sunset-rating', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: subscription.endpoint, for_date: els.sunsetDate.value, rating }),
+    });
+    if (!res.ok) {
+      const { detail } = await res.json().catch(() => ({}));
+      throw new Error(typeof detail === 'string' ? detail : `server said ${res.status}`);
+    }
+    els.sunsetStatus.textContent = 'Saved';
+  } catch (err) {
+    els.sunsetStatus.textContent = `Not saved: ${err.message}`;
+  } finally {
+    els.sunsetSave.disabled = false;
   }
 }
 

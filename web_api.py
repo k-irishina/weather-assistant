@@ -7,8 +7,8 @@ import logging
 import math
 import re
 from pathlib import Path
-from datetime import datetime, time, timedelta, timezone
-from typing import Optional
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -26,6 +26,7 @@ import nve_warnings
 import requested_areas
 import retrieve_complete_forecast as rcf
 import web_push
+import yr_requests
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +73,12 @@ class MorningTimeChange(BaseModel):
 class WeekendMorningChange(BaseModel):
     endpoint: str = Field(min_length=1)
     enabled: bool
+
+
+class SunsetRating(BaseModel):
+    endpoint: str = Field(min_length=1)
+    for_date: date
+    rating: Literal["grey", "ok", "pretty", "stunning"]
 
 
 class Unsubscribe(BaseModel):
@@ -520,3 +527,29 @@ def test_push(body: Unsubscribe) -> dict:
             detail="push rejected by service",
         )
     return {"status": "sent"}
+
+
+@router.post("/sunset-rating")
+def rate_sunset(body: SunsetRating) -> dict:
+    subscription = db.find_web_subscription(body.endpoint)
+    if subscription is None or not subscription.is_admin:
+        raise HTTPException(status_code=403, detail="Admin only")
+    chosen = resolve_area(subscription.area)
+    if body.for_date > chosen.region.today():
+        raise HTTPException(status_code=400, detail="No sunset yet")
+    sun_times = yr_requests.get_sun_times(chosen, body.for_date)
+    if sun_times is None:
+        raise HTTPException(status_code=502, detail="Couldn't get the sunset time from MET")
+
+    sunset = sun_times[1]
+    forecast = db.sunset_forecast(chosen, sunset)
+    verdict = None
+    if forecast is not None:
+        colourful = constants.is_colourful_sunset(
+            forecast["clouds_low"], forecast["clouds_medium"], forecast["clouds_high"],
+            forecast["fog"], forecast["precipitation_mm"],
+        )
+        verdict = "colourful" if colourful else "plain"
+    db.save_sunset_rating(chosen.id, body.for_date, body.rating, forecast, verdict)
+    log.info("Sunset on %s rated %s (forecast said %s)", body.for_date, body.rating, verdict)
+    return {"status": "saved"}
