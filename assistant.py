@@ -118,6 +118,8 @@ class DaylightSunAndWind(NamedTuple):
     minutes: int
     sunny_minutes: int
     calm: bool
+    hours: list[time]
+    sunny_hours: list[time]
 
 
 def forecast_steps_by_local_day(area_obj: area.Area) -> tuple[dict, dict]:
@@ -168,6 +170,8 @@ def sun_and_wind_in_daylight(entries: list[dict], area_obj: area.Area, sunrise: 
     total_minutes = 0
     sunny_minutes = 0
     calm = True
+    hours = []
+    sunny_hours = []
     for entry in entries:
         start_hour = parse_utc(entry["forecast_time"]).astimezone(area_obj.region.timezone).hour
         hours_covered = 1 if entry.get("next_1_hours") else 6
@@ -175,13 +179,20 @@ def sun_and_wind_in_daylight(entries: list[dict], area_obj: area.Area, sunrise: 
         if minutes == 0:
             continue
         total_minutes += minutes
+        # the hours of this step with at least half an hour of daylight, f.ex 09-12 of a 07-13 block
+        light_hours = [
+            time(hour) for hour in range(start_hour, min(start_hour + hours_covered, 24))
+            if daylight_minutes(hour, hour, sunrise, sunset) >= 30
+        ]
+        hours += light_hours
         if constants.is_sunny(entry.get("cloud_area_fraction"), entry.get("cloud_area_fraction_low"),
                               entry.get("cloud_area_fraction_medium")):
             sunny_minutes += minutes
+            sunny_hours += light_hours
         strength = constants.wind_strength(
             entry.get("wind_speed"), entry.get("wind_speed_of_gust"), entry.get("wind_speed_percentile_90"))
         calm = calm and strength == constants.CALM
-    return DaylightSunAndWind(total_minutes, sunny_minutes, calm)
+    return DaylightSunAndWind(total_minutes, sunny_minutes, calm, hours, sunny_hours)
 
 
 def is_dry(daytime_steps: list[dict]) -> bool:
@@ -212,7 +223,8 @@ def week_preview(area_obj: area.Area) -> list[dict]:
         daylight = sun_and_wind_in_daylight(entries_by_day[day], area_obj, sunrise, sunset)
         walk = None
         if daytime_steps and is_dry(daytime_steps) and daylight.calm and daylight.sunny_minutes * 2 >= daylight.minutes > 0:
-            walk = {"sunny_minutes": daylight.sunny_minutes, "daylight_minutes": daylight.minutes}
+            walk = {"sunny_minutes": daylight.sunny_minutes, "daylight_minutes": daylight.minutes,
+                    "hours": daylight.hours, "sunny_hours": daylight.sunny_hours}
 
         week.append({
             "day": day,
@@ -226,9 +238,9 @@ def week_preview(area_obj: area.Area) -> list[dict]:
 
 
 def walk_sun_text(walk: dict) -> str:
-    sun_hours = round(walk["sunny_minutes"] / 60)
-    daylight_hours = round(walk["daylight_minutes"] / 60)
-    return "all day" if sun_hours == daylight_hours else f"{sun_hours} h"
+    if walk["sunny_hours"] == walk["hours"]:
+        return "all day"
+    return format_hours(bridge_gaps(walk["sunny_hours"], constants.max_bridge_gap_hours))
 
 
 def week_conditions(week: list[dict]) -> list[WeatherCondition]:
@@ -249,8 +261,11 @@ def week_conditions(week: list[dict]) -> list[WeatherCondition]:
         if best is None or sun_share > best["walk"]["sunny_minutes"] / best["walk"]["daylight_minutes"]:
             best = preview
     if best:
-        sun_text = walk_sun_text(best["walk"])
-        same_weather_days = [preview for preview in walk_days if walk_sun_text(preview["walk"]) == sun_text][:2]
+        # up to two days with as many sunny hours: "Thursday or Saturday"
+        sunny_hour_count = len(best["walk"]["sunny_hours"])
+        same_weather_days = [
+            preview for preview in walk_days if len(preview["walk"]["sunny_hours"]) == sunny_hour_count
+        ][:2]
         day_name = " or ".join(f'{preview["day"]:%A}' for preview in same_weather_days)
         intros = [
             f"How about a walk on {day_name}?",
@@ -262,7 +277,11 @@ def week_conditions(week: list[dict]) -> list[WeatherCondition]:
         ]
         # a random phrase seeded with tomorrow's date: the same all day, no fixed order between days
         intro = random.Random(week[0]["day"].toordinal()).choice(intros)
-        items.append(WeatherCondition(kind="walk", emoji="", text=f"{intro} Sun {sun_text}, dry, low wind!"))
+        if len(same_weather_days) == 2:
+            text = f"{intro} Sunny, dry, low wind!"
+        if len(same_weather_days) == 1:
+            text = f"{intro} Sun {walk_sun_text(best['walk'])}, dry, low wind!"
+        items.append(WeatherCondition(kind="walk", emoji="", text=text))
     return items
 
 

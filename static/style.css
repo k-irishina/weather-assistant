@@ -722,6 +722,10 @@ optgroup {
   color: var(--accent);
 }
 
+.conditions li[data-kind="walk"] .condition-mark {
+  display: none;
+}
+
 .settings {
   display: grid;
   grid-template-columns: 1fr auto;
