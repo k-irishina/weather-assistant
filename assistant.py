@@ -225,6 +225,12 @@ def week_preview(area_obj: area.Area) -> list[dict]:
     return week
 
 
+def walk_sun_text(walk: dict) -> str:
+    sun_hours = round(walk["sunny_minutes"] / 60)
+    daylight_hours = round(walk["daylight_minutes"] / 60)
+    return "all day" if sun_hours == daylight_hours else f"{sun_hours} h"
+
+
 def week_conditions(week: list[dict]) -> list[WeatherCondition]:
     items = []
     days_by_kind = {}
@@ -236,19 +242,16 @@ def week_conditions(week: list[dict]) -> list[WeatherCondition]:
         items.append(WeatherCondition(
             kind="rain", emoji=previews[0]["precipitation"]["emoji_active"], text=f"{name.capitalize()} {day_names}"))
 
+    walk_days = [preview for preview in week if preview["walk"]]
     best = None
-    for preview in week:
-        walk = preview["walk"]
-        if walk is None:
-            continue
-        sun_share = walk["sunny_minutes"] / walk["daylight_minutes"]
+    for preview in walk_days:
+        sun_share = preview["walk"]["sunny_minutes"] / preview["walk"]["daylight_minutes"]
         if best is None or sun_share > best["walk"]["sunny_minutes"] / best["walk"]["daylight_minutes"]:
             best = preview
     if best:
-        sun_hours = round(best["walk"]["sunny_minutes"] / 60)
-        daylight_hours = round(best["walk"]["daylight_minutes"] / 60)
-        sun_text = "all day" if sun_hours == daylight_hours else f"{sun_hours} h"
-        day_name = f'{best["day"]:%A}'
+        sun_text = walk_sun_text(best["walk"])
+        same_weather_days = [preview for preview in walk_days if walk_sun_text(preview["walk"]) == sun_text][:2]
+        day_name = " or ".join(f'{preview["day"]:%A}' for preview in same_weather_days)
         intros = [
             f"How about a walk on {day_name}?",
             f"Great weather on {day_name}!",
@@ -259,7 +262,7 @@ def week_conditions(week: list[dict]) -> list[WeatherCondition]:
         ]
         # a random phrase seeded with tomorrow's date: the same all day, no fixed order between days
         intro = random.Random(week[0]["day"].toordinal()).choice(intros)
-        items.append(WeatherCondition(kind="walk", emoji="🚶", text=f"{intro} Sun {sun_text}, dry, low wind!"))
+        items.append(WeatherCondition(kind="walk", emoji="", text=f"{intro} Sun {sun_text}, dry, low wind!"))
     return items
 
 

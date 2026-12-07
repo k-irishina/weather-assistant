@@ -717,6 +717,11 @@ optgroup {
   color: var(--muted);
 }
 
+.conditions li[data-kind="walk"] {
+  font-size: .9rem;
+  color: var(--accent);
+}
+
 .settings {
   display: grid;
   grid-template-columns: 1fr auto;
