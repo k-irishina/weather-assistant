@@ -253,6 +253,7 @@ def get_forecast(area: Optional[int] = None, day: str = "today", clock: Literal[
         payload = forecast_payload(assistant.forecast_for_area(chosen, day=day))
     finally:
         assistant.clock_format.reset(clock_token)
+    week = assistant.week_preview(chosen)
     payload["week"] = [
         {
             "label": preview["day"].strftime("%a"),
@@ -264,8 +265,20 @@ def get_forecast(area: Optional[int] = None, day: str = "today", clock: Literal[
                 else preview["symbol_code"] + "_day"
             ),
         }
-        for preview in assistant.week_preview(chosen)
+        for preview in week
     ]
+
+    alert_days = {}
+    for preview in week:
+        day_name = preview["day"].strftime("%a")
+        for alert in met_alerts.alerts_for(chosen, preview["day"]) + nve_warnings.warnings_for(chosen, preview["day"]):
+            days = alert_days.setdefault((alert.name, _alert_icon(alert)), [])
+            if day_name not in days:
+                days.append(day_name)
+    payload["week_summary"] = assistant.week_conditions(week)
+    for (name, icon), days in alert_days.items():
+        payload["week_summary"].append(
+            assistant.WeatherCondition(kind="alert", emoji="⚠️", icon=icon, text=f"{name} {', '.join(days)}"))
     return payload
 
 

@@ -58,6 +58,9 @@ min_wet_steps = 2
 
 min_shown_uv_index = 2.5
 
+min_shown_temperature_change = 2
+min_shown_wind_increase = 3.0
+
 
 # push notifications
 morning_push_times = (time(6, 0), time(6, 30), time(7, 15), time(9, 0))

@@ -1,7 +1,7 @@
 [   
    {
     "date": "2026-12-07",
-    "text": "Time format is now 24-hour - you can always change back to 12-hour in the settings."
+    "text": "Time format is now 24-hour - you can always change back to 12-hour in the settings. Added comparison with yesterday's weather, and 7-day forecast now has tips on the upcoming week."
   },  
  {
     "date": "2026-12-01",

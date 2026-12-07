@@ -23,6 +23,10 @@ const els = {
   backToSavedArea: document.getElementById('back-to-saved-area'),
   settingsSummary: document.getElementById('settings-summary'),
   forecast: document.getElementById('forecast'),
+  week: document.getElementById('week'),
+  weekDetails: document.getElementById('week-details'),
+  weekTitle: document.getElementById('week-title'),
+  weekBody: document.getElementById('week-body'),
   warnings: document.getElementById('warnings'),
   rain: document.getElementById('rain'),
   rainUpdated: document.getElementById('rain-updated'),
@@ -475,17 +479,10 @@ async function loadForecast(day = 'today') {
       conditionList(data.conditions),
     );
 
+    els.week.hidden = !(data.week && data.week.length);
     if (data.week && data.week.length) {
-      const weekPreview = document.createElement('details');
-      weekPreview.className = 'period-hours week-preview';
-      weekPreview.open = localStorage.getItem('weather-assistant-week-open') === 'yes';
-      weekPreview.ontoggle = () => {
-        localStorage.setItem('weather-assistant-week-open', weekPreview.open ? 'yes' : 'no');
-      };
-      const summary = document.createElement('summary');
-      summary.textContent = `Next ${data.week.length} days`;
-      weekPreview.append(summary, hourStrip(data.week));
-      els.forecast.append(weekPreview);
+      els.weekTitle.textContent = `Next ${data.week.length} days`;
+      els.weekBody.replaceChildren(hourStrip(data.week), conditionList(data.week_summary));
     }
     els.forecast.classList.add('page-flip');
     if (day === 'today') showPhoto();
@@ -1309,6 +1306,12 @@ settingsDetails.open = localStorage.getItem(SETTINGS_OPEN_KEY) !== 'no';
 settingsDetails.ontoggle = () => {
   localStorage.setItem(SETTINGS_OPEN_KEY, settingsDetails.open ? 'yes' : 'no');
   updateSettingsSummary();
+};
+
+const WEEK_OPEN_KEY = 'weather-assistant-week-open';
+els.weekDetails.open = localStorage.getItem(WEEK_OPEN_KEY) !== 'no';
+els.weekDetails.ontoggle = () => {
+  localStorage.setItem(WEEK_OPEN_KEY, els.weekDetails.open ? 'yes' : 'no');
 };
 
 els.clockSelect.value = clockSetting();

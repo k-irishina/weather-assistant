@@ -71,6 +71,7 @@ class ForecastReport(TypedDict):
     wind_by_hour: dict[time, db_connector.WindReading]
     right_now: Optional[CurrentConditions]
     night: Optional[NightForecast]
+    compared_to_previous_day: Optional[WeatherCondition]
 
 
 ICON_SUFFIXES = ("_day", "_night", "_polartwilight")
@@ -113,38 +114,148 @@ def period_symbol(symbols: dict[time, str], hours, tie_hour: int, daylight: int)
     return base + (Counter(dark).most_common(1)[0][0] if dark else "_night")
 
 
-def week_preview(area_obj: area.Area) -> list[dict]:
-    steps_by_day = {}
+class DaylightSunAndWind(NamedTuple):
+    minutes: int
+    sunny_minutes: int
+    calm: bool
+    strongest_wind: float
+
+
+def forecast_steps_by_local_day(area_obj: area.Area) -> tuple[dict, dict]:
+    six_hour_steps_by_day = {}
+    entries_by_day = {}
     for entry in rcf.latest_full_forecast.get(area_obj.id, []):
         utc_time = parse_utc(entry["forecast_time"])
+        local_day = utc_time.astimezone(area_obj.region.timezone).date()
+        entries_by_day.setdefault(local_day, []).append(entry)
         if utc_time.hour % 6 == 0 and entry.get("next_6_hours"):
-            local_day = utc_time.astimezone(area_obj.region.timezone).date()
-            steps_by_day.setdefault(local_day, []).append(entry)
+            six_hour_steps_by_day.setdefault(local_day, []).append(entry)
+    return six_hour_steps_by_day, entries_by_day
+
+
+def steps_in_daylight(steps: list[dict], area_obj: area.Area, sunrise: time, sunset: time) -> list[dict]:
+    daytime_steps = []
+    for step in steps:
+        start_hour = parse_utc(step["forecast_time"]).astimezone(area_obj.region.timezone).hour
+        if daylight_minutes(start_hour, start_hour + 5, sunrise, sunset) >= 30:
+            daytime_steps.append(step)
+    return daytime_steps
+
+
+def most_common_daytime_symbol(steps: list[dict], daytime_steps: list[dict]) -> str:
+    counts = Counter(split_symbol(step["next_6_hours"]["symbol_code"])[0] for step in daytime_steps)
+    tied = [base for base in counts if counts[base] == max(counts.values())]
+    midday_base = split_symbol(steps[2]["next_6_hours"]["symbol_code"])[0]
+    return midday_base if midday_base in tied else tied[0]
+
+
+def steps_with_likely_rain(daytime_steps: list[dict]) -> list[dict]:
+    return [
+        step for step in daytime_steps
+        if (step["next_6_hours"].get("probability_of_precipitation") or 0) >= constants.high_possibility_precipitation
+        and (step["next_6_hours"].get("precipitation_amount") or 0) >= constants.push_light_rain_mm
+    ]
+
+
+def precipitation_type_for_steps(steps: list[dict]) -> Precipitation:
+    return precipitation_type(
+        {step["forecast_time"]: step["air_temperature"] for step in steps},
+        {step["forecast_time"]: step["dew_point_temperature"] for step in steps if "dew_point_temperature" in step},
+        {step["forecast_time"]: step["next_6_hours"]["probability_of_precipitation"] for step in steps},
+    )
+
+
+def sun_and_wind_in_daylight(entries: list[dict], area_obj: area.Area, sunrise: time, sunset: time) -> DaylightSunAndWind:
+    total_minutes = 0
+    sunny_minutes = 0
+    calm = True
+    strongest_wind = 0.0
+    for entry in entries:
+        start_hour = parse_utc(entry["forecast_time"]).astimezone(area_obj.region.timezone).hour
+        hours_covered = 1 if entry.get("next_1_hours") else 6
+        minutes = daylight_minutes(start_hour, start_hour + hours_covered - 1, sunrise, sunset)
+        if minutes == 0:
+            continue
+        total_minutes += minutes
+        if constants.is_sunny(entry.get("cloud_area_fraction"), entry.get("cloud_area_fraction_low"),
+                              entry.get("cloud_area_fraction_medium")):
+            sunny_minutes += minutes
+        strength = constants.wind_strength(
+            entry.get("wind_speed"), entry.get("wind_speed_of_gust"), entry.get("wind_speed_percentile_90"))
+        calm = calm and strength == constants.CALM
+        strongest_wind = max(strongest_wind, float(entry.get("wind_speed") or 0))
+    return DaylightSunAndWind(total_minutes, sunny_minutes, calm, strongest_wind)
+
+
+def is_dry(daytime_steps: list[dict]) -> bool:
+    return all(
+        (step["next_6_hours"].get("probability_of_precipitation") or 0) < constants.min_precipitation_probability
+        for step in daytime_steps
+    )
+
+
+def week_preview(area_obj: area.Area) -> list[dict]:
+    six_hour_steps_by_day, entries_by_day = forecast_steps_by_local_day(area_obj)
 
     week = []
     sun_times = rcf.fetch_sunset_sunrise_for_area(area_obj)
+    sunrise, sunset = sun_times["sunrise_time"], sun_times["sunset_time"]
     for days_ahead in range(1, 8):
         day = area_obj.region.today() + timedelta(days=days_ahead)
-        steps = steps_by_day.get(day, [])
+        steps = six_hour_steps_by_day.get(day, [])
         if len(steps) < 4:
             break
-        daytime_bases = []
-        for step in steps:
-            start_hour = parse_utc(step["forecast_time"]).astimezone(area_obj.region.timezone).hour
-            daylight = daylight_minutes(
-                start_hour, start_hour + 5, sun_times["sunrise_time"], sun_times["sunset_time"])
-            if daylight >= 30:
-                daytime_bases.append(split_symbol(step["next_6_hours"]["symbol_code"])[0])
-        counts = Counter(daytime_bases)
-        tied = [base for base in counts if counts[base] == max(counts.values())]
-        midday_base = split_symbol(steps[2]["next_6_hours"]["symbol_code"])[0]
+        daytime_steps = steps_in_daylight(steps, area_obj, sunrise, sunset)
+
+        wet_steps = steps_with_likely_rain(daytime_steps)
+        precipitation = None
+        if len(wet_steps) >= 2:
+            precipitation = precipitation_type_for_steps(wet_steps)
+
+        daylight = sun_and_wind_in_daylight(entries_by_day[day], area_obj, sunrise, sunset)
+        walk = None
+        if daytime_steps and is_dry(daytime_steps) and daylight.calm and daylight.sunny_minutes * 2 >= daylight.minutes > 0:
+            walk = {"sunny_minutes": daylight.sunny_minutes, "daylight_minutes": daylight.minutes,
+                    "wind": daylight.strongest_wind}
+
         week.append({
             "day": day,
             "avg_temperature": mean(step["air_temperature"] for step in steps),
-            "symbol_code": midday_base if midday_base in tied else tied[0],
+            "symbol_code": most_common_daytime_symbol(steps, daytime_steps),
             "night_low": steps[0]["next_6_hours"].get("air_temperature_min"),
+            "precipitation": precipitation,
+            "walk": walk,
         })
     return week
+
+
+def week_conditions(week: list[dict]) -> list[WeatherCondition]:
+    items = []
+    days_by_kind = {}
+    for preview in week:
+        if preview["precipitation"]:
+            days_by_kind.setdefault(preview["precipitation"]["name"], []).append(preview)
+    for name, previews in days_by_kind.items():
+        day_names = ", ".join(preview["day"].strftime("%a") for preview in previews)
+        items.append(WeatherCondition(
+            kind="rain", emoji=previews[0]["precipitation"]["emoji_active"], text=f"{name.capitalize()} {day_names}"))
+
+    best = None
+    for preview in week:
+        walk = preview["walk"]
+        if walk is None:
+            continue
+        sun_share = walk["sunny_minutes"] / walk["daylight_minutes"]
+        if best is None or sun_share > best["walk"]["sunny_minutes"] / best["walk"]["daylight_minutes"]:
+            best = preview
+    if best:
+        walk = best["walk"]
+        items.append(WeatherCondition(
+            kind="walk", emoji="🚶",
+            text=(f'Go outside on {best["day"]:%a}! Sun {round(walk["sunny_minutes"] / 60)} of '
+                  f'{round(walk["daylight_minutes"] / 60)} h, dry, wind up to {round(walk["wind"])} m/s'),
+        ))
+    return items
 
 
 def sky_colours_for_title(local_now: datetime, sunrise: time, sunset: time, symbol_code: Optional[str]) -> str:
@@ -223,6 +334,8 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
     uv_index = db_connector.highest_uv_index(area_obj, forecast_day)
     forecast_checked_at = db_connector.latest_forecast_check_at(area_obj)
     wind_by_hour = db_connector.evaluate_wind(area_obj, forecast_day)
+    # whole days, before the hours that have passed are cut off
+    compared_to_previous_day = compare_with_previous_day(area_obj, forecast_day, avg_temperatures, wind_by_hour)
 
     from_hour = current_hour_cutoff(local_now, forecast_day)
     sunny_times = from_hour_onwards(sunny_times, from_hour)
@@ -286,7 +399,58 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
         wind_by_hour=wind_by_hour,
         right_now=right_now,
         night=night,
+        compared_to_previous_day=compared_to_previous_day,
     )
+
+
+def compare_with_previous_day(
+    area_obj: area.Area, forecast_day: date, temperatures: dict, wind_by_hour: dict[time, db_connector.WindReading]
+) -> Optional[WeatherCondition]:
+    previous_day = forecast_day - timedelta(days=1)
+    previous_name = "yesterday" if forecast_day == area_obj.region.today() else "today"
+
+    previous_temperatures = db_connector.select_related_temperatures(area_obj, previous_day)
+    shared_periods = [
+        key for key in previous_temperatures
+        if previous_temperatures[key]["avg_temperature"] is not None
+        and temperatures.get(key, {}).get("avg_temperature") is not None
+    ]
+    temperature_change = 0
+    if shared_periods:
+        temperature_change = round_temperature(
+            mean(float(temperatures[key]["avg_temperature"]) for key in shared_periods)
+            - mean(float(previous_temperatures[key]["avg_temperature"]) for key in shared_periods)
+        )
+
+    previous_wind = db_connector.evaluate_wind(area_obj, previous_day)
+    tile_hours = []
+    for hours, _ in constants.forecast_period_hours.values():
+        tile_hours += [time(hour) for hour in hours]
+    shared_hours = [hour for hour in tile_hours if hour in wind_by_hour and hour in previous_wind]
+    much_windier = False
+    if shared_hours:
+        wind = mean(
+            constants.static_wind_speed(wind_by_hour[hour].speed, wind_by_hour[hour].percentile_90) or 0.0
+            for hour in shared_hours
+        )
+        previous_wind_average = mean(
+            constants.static_wind_speed(previous_wind[hour].speed, previous_wind[hour].percentile_90) or 0.0
+            for hour in shared_hours
+        )
+        much_windier = (wind >= constants.moderate_wind_speed
+                        and wind - previous_wind_average >= constants.min_shown_wind_increase)
+
+    temperature_text = None
+    if abs(temperature_change) >= constants.min_shown_temperature_change:
+        temperature_text = f"{abs(temperature_change)}° {'colder' if temperature_change < 0 else 'warmer'}"
+
+    if temperature_text and much_windier:
+        return WeatherCondition(kind="change", emoji="🌡️", text=f"{temperature_text} and windier than {previous_name}")
+    if temperature_text and not much_windier:
+        return WeatherCondition(kind="change", emoji="🌡️", text=f"{temperature_text} than {previous_name}")
+    if not temperature_text and much_windier:
+        return WeatherCondition(kind="change", emoji="💨", text=f"Windier than {previous_name}")
+    return None
 
 
 def right_now_reading(area_obj: area.Area, hour: time, hourly_temperatures: dict, wind_by_hour: dict) -> CurrentConditions:
@@ -409,7 +573,8 @@ def conditions(
 ) -> list["WeatherCondition"]:
     sunset = report["sunrise_sunset"]["sunset_time"].replace(tzinfo=None)
     today_after_sunset = report["from_hour"] is not None and report["local_now"].time() >= sunset
-    items = [] if today_after_sunset else sunny_conditions(report["sunny_times"], report["from_hour"])
+    items = [report["compared_to_previous_day"]] if report["compared_to_previous_day"] else []
+    items += [] if today_after_sunset else sunny_conditions(report["sunny_times"], report["from_hour"])
     items += precipitation_conditions(
         report["precipitation_high"], report["precipitation_possible"],
         report["precipitation_window"], report["precipitation_window_hours"],

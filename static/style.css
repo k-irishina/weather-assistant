@@ -241,8 +241,8 @@ h2 {
   margin: 0 0 .5rem;
 }
 
-/* Settings card hideable */
-#settings-details > summary {
+#settings-details > summary,
+#week-details > summary {
   display: flex;
   align-items: center;
   min-height: 1.5rem;
@@ -250,11 +250,13 @@ h2 {
   list-style: none;
 }
 
-#settings-details > summary::-webkit-details-marker {
+#settings-details > summary::-webkit-details-marker,
+#week-details > summary::-webkit-details-marker {
   display: none;
 }
 
-#settings-details > summary h2 {
+#settings-details > summary h2,
+#week-details > summary h2 {
   display: flex;
   align-items: center;
   gap: .4rem;
@@ -263,7 +265,8 @@ h2 {
   font-weight: 600;
 }
 
-#settings-details[open] > summary {
+#settings-details[open] > summary,
+#week-details[open] > summary {
   margin-bottom: .5rem;
 }
 
@@ -903,6 +906,7 @@ body.glitter-mode .new-badge {
 .condition-details summary::after,
 .warning summary::after,
 #settings-details > summary::after,
+#week-details > summary::after,
 #push-settings summary::after {
   content: "";
   flex: none;
@@ -919,6 +923,7 @@ body.glitter-mode .new-badge {
 .condition-details[open] summary::after,
 .warning[open] summary::after,
 #settings-details[open] > summary::after,
+#week-details[open] > summary::after,
 #push-settings[open] summary::after {
   margin: .2rem .25rem 0 auto;
   transform: rotate(-135deg);
@@ -926,6 +931,8 @@ body.glitter-mode .new-badge {
 
 #settings-details > summary::after,
 #settings-details[open] > summary::after,
+#week-details > summary::after,
+#week-details[open] > summary::after,
 #push-settings summary::after,
 #push-settings[open] summary::after {
   margin-right: .1rem;
@@ -1160,25 +1167,17 @@ div.period-tile .period-tile-value {
   gap: .4rem;
 }
 
-.week-preview {
-  margin: .5rem 0 0;
-}
-
-.week-preview summary {
-  cursor: pointer;
-  font-size: .9rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
 .temp-low {
   font-size: .8rem;
   color: var(--muted);
 }
 
-.week-preview .temp-hours {
+#week .temp-hours {
   grid-template-columns: repeat(7, 1fr);
-  margin-top: .5rem;
+}
+
+#week .period-hours {
+  margin-bottom: 0;
 }
 
 .wind-hours {
