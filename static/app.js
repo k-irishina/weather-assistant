@@ -1309,7 +1309,7 @@ settingsDetails.ontoggle = () => {
 };
 
 const WEEK_OPEN_KEY = 'weather-assistant-week-open';
-els.weekDetails.open = localStorage.getItem(WEEK_OPEN_KEY) !== 'no';
+els.weekDetails.open = localStorage.getItem(WEEK_OPEN_KEY) === 'yes';
 els.weekDetails.ontoggle = () => {
   localStorage.setItem(WEEK_OPEN_KEY, els.weekDetails.open ? 'yes' : 'no');
 };

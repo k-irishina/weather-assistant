@@ -719,7 +719,7 @@ optgroup {
 
 .conditions li[data-kind="walk"] {
   font-size: .9rem;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 40%, var(--muted));
 }
 
 .conditions li[data-kind="walk"] .condition-mark {
@@ -1144,8 +1144,9 @@ button.period-tile[aria-expanded="true"] {
 
 .period-tile-value {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: .3rem;
+  column-gap: .3rem;
   font-size: 1.5rem;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -1161,8 +1162,7 @@ div.period-tile .period-tile-value {
 }
 
 .period-tile-caption {
-  flex: 1 1 4rem;
-  min-width: 0;
+  white-space: nowrap;
   margin-left: .2rem;
   font-size: .8rem;
   line-height: 1.3;
