@@ -244,11 +244,15 @@ def forecast_payload(report: assistant.ForecastReport) -> dict:
 
 
 @router.get("/forecast")
-def get_forecast(area: Optional[int] = None, day: str = "today") -> dict:
+def get_forecast(area: Optional[int] = None, day: str = "today", clock: Literal["12", "24"] = "24") -> dict:
     if day not in ("today", "tomorrow"):
         raise HTTPException(status_code=400, detail="day must be 'today' or 'tomorrow'.")
     chosen = resolve_area(area)
-    payload = forecast_payload(assistant.forecast_for_area(chosen, day=day))
+    clock_token = assistant.clock_format.set(clock)
+    try:
+        payload = forecast_payload(assistant.forecast_for_area(chosen, day=day))
+    finally:
+        assistant.clock_format.reset(clock_token)
     payload["week"] = [
         {
             "label": preview["day"].strftime("%a"),
@@ -461,15 +465,16 @@ def _alert_duration_text(alert: met_alerts.Alert, local_now: datetime) -> str:
     ends = alert.ends.astimezone(local_now.tzinfo)
     start_day = "today" if starts.date() == today else ("tomorrow" if starts.date() == tomorrow else f"{starts:%A}")
     end_day = "today" if ends.date() == today else ("tomorrow" if ends.date() == tomorrow else f"{ends:%A}")
+    start_time, end_time = assistant.format_hour(starts), assistant.format_hour(ends)
 
     if starts <= local_now and ends.date() == today:
-        text = f"until {ends:%H:%M}"
+        text = f"until {end_time}"
     if starts <= local_now and ends.date() != today:
-        text = f"until {end_day} {ends:%H:%M}"
+        text = f"until {end_day} {end_time}"
     if starts > local_now and starts.date() == ends.date():
-        text = f"{start_day} {starts:%H:%M}–{ends:%H:%M}"
+        text = f"{start_day} {start_time}–{end_time}"
     if starts > local_now and starts.date() != ends.date():
-        text = f"from {start_day} {starts:%H:%M} until {end_day} {ends:%H:%M}"
+        text = f"from {start_day} {start_time} until {end_day} {end_time}"
     return text[0].upper() + text[1:]
 
 
@@ -488,7 +493,7 @@ def _readable_instruction(text: str) -> list[dict]:
 
 
 @router.get("/warnings")
-def get_warnings(area: Optional[int] = None, day: str = "today") -> dict:
+def get_warnings(area: Optional[int] = None, day: str = "today", clock: Literal["12", "24"] = "24") -> dict:
     if day not in ("today", "tomorrow"):
         raise HTTPException(status_code=400, detail="day must be 'today' or 'tomorrow'.")
     chosen = resolve_area(area)
@@ -496,16 +501,21 @@ def get_warnings(area: Optional[int] = None, day: str = "today") -> dict:
     shown_day = local_now.date() + timedelta(days=1 if day == "tomorrow" else 0)
     alerts = met_alerts.alerts_for(chosen, shown_day) + nve_warnings.warnings_for(chosen, shown_day)
     alerts.sort(key=lambda alert: ("Extreme", "Severe", "Moderate").index(alert.severity))
-    return {"warnings": [
-        {
-            "name": alert.name,
-            "icon": _alert_icon(alert),
-            "when": _alert_duration_text(alert, local_now),
-            "instruction": _readable_instruction(alert.instruction),
-            "color": alert.color,
-        }
-        for alert in alerts
-    ]}
+    clock_token = assistant.clock_format.set(clock)
+    try:
+        warnings = [
+            {
+                "name": alert.name,
+                "icon": _alert_icon(alert),
+                "when": _alert_duration_text(alert, local_now),
+                "instruction": _readable_instruction(alert.instruction),
+                "color": alert.color,
+            }
+            for alert in alerts
+        ]
+    finally:
+        assistant.clock_format.reset(clock_token)
+    return {"warnings": warnings}
 
 
 @router.post("/test-push")

@@ -2,6 +2,7 @@ import logging as log
 from dataclasses import dataclass, field
 import math
 import random
+from contextvars import ContextVar
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import mean
@@ -14,6 +15,8 @@ import near_term_forecast
 import retrieve_complete_forecast as rcf
 from json_processor import parse_utc
 from background_photo_picker import day_part
+
+clock_format: ContextVar[str] = ContextVar("clock_format", default="24")
 
 
 class Precipitation(TypedDict):
@@ -448,7 +451,7 @@ def format_forecast_text_short(report: ForecastReport, alerts=()) -> str:
 
     if report["sunny_times"]:
         sunny_hours = bridge_gaps(sorted(report["sunny_times"]), constants.max_bridge_gap_hours)
-        parts.append(f"🌞 {format_hours(sunny_hours)}")
+        parts.append(f"🌞 {format_hours(sunny_hours, in_sentence=False)}")
 
     windy_hours = sorted({
         hour for hour, reading in report["wind_by_hour"].items()
@@ -457,7 +460,7 @@ def format_forecast_text_short(report: ForecastReport, alerts=()) -> str:
     })
     if windy_hours:
         windy_hours = bridge_gaps(windy_hours, constants.max_bridge_gap_hours)
-        parts.append(f"💨 {format_hours(windy_hours)}")
+        parts.append(f"💨 {format_hours(windy_hours, in_sentence=False)}")
 
     # two parts per line keeps the push short
     lines = [" ".join(parts[start:start + 2]) for start in range(0, len(parts), 2)]
@@ -596,7 +599,7 @@ def wind_conditions(
     if strong:
         strong = bridge_gaps(strong, constants.max_bridge_gap_hours, blocked=moderate_set)
         items.append(WeatherCondition(kind="wind", emoji="\U0001f32c\ufe0f",
-                               text=f"Strong wind {wind_hours_with_arrows(strong, strong_set, wind_by_hour, current_hour)}."))
+                               text=f"Strong wind {wind_hours_with_arrows(strong, strong_set, wind_by_hour, current_hour)}"))
 
     moderate = [hour for hour in moderate if hour >= constants.moderate_wind_mentioned_from]
     bridged_moderate = bridge_gaps(moderate, constants.max_bridge_gap_hours, blocked=strong_set)
@@ -605,7 +608,7 @@ def wind_conditions(
     enough_hrs_total = len(moderate) >= min_moderate_total_hours
     if shown_moderate and has_long_enough_run and enough_hrs_total:
         items.append(WeatherCondition(kind="wind", emoji="\U0001f4a8",
-                               text=f"Moderate wind {wind_hours_with_arrows(shown_moderate, moderate_set, wind_by_hour, current_hour)}."))
+                               text=f"Moderate wind {wind_hours_with_arrows(shown_moderate, moderate_set, wind_by_hour, current_hour)}"))
 
     if items:
         groups = []
@@ -627,7 +630,7 @@ def wind_conditions(
             gusts = [float(reading.gust) for reading in readings if reading.gust is not None]
             from_degrees = wind_from_degrees(hours, wind_by_hour)
             items[-1].details.append({
-                "hours": f"{hours[0].hour}" if len(hours) == 1 else f"{hours[0].hour}–{hours[-1].hour}",
+                "hours": format_hours(hours, in_sentence=False),
                 "degrees": None if from_degrees is None else round(from_degrees),
                 "speed": round(sum(speeds) / len(speeds)),
                 "gust": round(max(gusts)) if gusts else None,
@@ -669,24 +672,27 @@ def bridge_gaps(hours, max_gap_hours: int, blocked=frozenset()) -> list:
     return merged
 
 
-def format_hours(hours, current_hour: Optional[time] = None) -> str:
+def format_hours(hours, current_hour: Optional[time] = None, in_sentence: bool = True) -> str:
+    twelve_hour = clock_format.get() == "12"
     texts = []
     for interval in split_into_intervals(hours):
-        start = format_hour(interval[0])
-        end = format_hour(interval[-1])
-        start_number, start_am_pm = start.split(" ")
-        end_am_pm = end.split(" ")[1]
-        starts_now = interval[0] == current_hour
+        start, end = interval[0], interval[-1]
+        starts_now = start == current_hour
+        same_half_of_day = start.strftime("%p") == end.strftime("%p")
         if starts_now and len(interval) == 1:
             texts.append("now")
         elif starts_now and len(interval) > 1:
-            texts.append(f"until {end}")
-        elif len(interval) == 1:
-            texts.append(start)
-        elif start_am_pm == end_am_pm:
-            texts.append(f"{start_number}–{end}")
+            texts.append(f"until {format_hour(end)}")
+        elif len(interval) == 1 and in_sentence:
+            texts.append(f"at {format_hour(start)}")
+        elif len(interval) == 1 and not in_sentence:
+            texts.append(format_hour(start))
+        elif twelve_hour and same_half_of_day:
+            texts.append(f"{start.strftime('%I').lstrip('0')}–{format_hour(end)}")
+        elif twelve_hour and not same_half_of_day:
+            texts.append(f"{format_hour(start)}–{format_hour(end)}")
         else:
-            texts.append(f"{start}–{end}")
+            texts.append(f"{format_hour(start)}–{format_hour(end)}")
     return ", ".join(texts)
 
 
@@ -695,8 +701,15 @@ def hours_without_rain(rainy_hours, from_hour: Optional[time]) -> list:
     return [time(hour) for hour in range(first_hour, 24) if time(hour) not in rainy_hours]
 
 
-def format_hour(hour) -> str:
-    return hour.strftime("%I %p").lstrip("0")
+def format_hour(moment) -> str:
+    twelve_hour = clock_format.get() == "12"
+    if twelve_hour and moment.minute == 0:
+        return moment.strftime("%I %p").lstrip("0")
+    if twelve_hour and moment.minute != 0:
+        return moment.strftime("%I:%M %p").lstrip("0")
+    if moment.minute == 0:
+        return moment.strftime("%H")
+    return moment.strftime("%H:%M")
 
 def format_temperature(value) -> str:
     return "no data" if value is None else f"{value} °C"
@@ -748,7 +761,7 @@ def precipitation_conditions(
         average_mm = mean(amounts.get(hour, 0.0) for hour in stretch["hours"])
         amount = f"{average_mm:.1f} mm/h" if average_mm >= 0.05 else "<0.1 mm/h"
         details.append({
-            "symbol": symbol, "label": label, "hours": format_hours(stretch["hours"], from_hour),
+            "symbol": symbol, "label": label, "hours": format_hours(stretch["hours"], from_hour, in_sentence=False),
             "amount": amount,
         })
     dry = hours_without_rain(rainy_hours, from_hour)
@@ -786,7 +799,7 @@ def precipitation_conditions(
         possible = bridge_gaps(merged_possible, constants.max_bridge_gap_hours, blocked=high_set)
         items.append(WeatherCondition(
             kind="rain", emoji=active,
-            text=f"Might {name} {format_hours(possible, from_hour)}.",
+            text=f"Might {name} {format_hours(possible, from_hour)}",
             symbol=precipitation_symbol(possible, amounts, thunder_hours, name)))
     if items:
         items[0].details = details
@@ -905,7 +918,7 @@ def detect_sun_change_for_area(select_area: area.Area):
         log.info('No hours turned sunny between the two forecasts')
         return None
 
-    hours = format_hours(sorted(moment.time() for moment in now_sunny_at))
+    hours = format_hours(sorted(moment.time() for moment in now_sunny_at), in_sentence=False)
     return f"Sunnier than this morning's forecast: {hours}"
 
 

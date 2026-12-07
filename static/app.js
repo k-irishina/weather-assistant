@@ -1,5 +1,20 @@
 const PUSH_ENABLED = true;
 
+const CLOCK_KEY = 'weather-assistant-clock';
+
+function clockSetting() {
+  return localStorage.getItem(CLOCK_KEY) === '12' ? '12' : '24';
+}
+
+function displayTime(text) {
+  if (clockSetting() === '24') return text;
+  const [hour, minute] = text.split(':');
+  const halfOfDay = Number(hour) < 12 ? 'AM' : 'PM';
+  const hourOnClockFace = Number(hour) % 12 || 12;
+  if (minute === undefined) return `${hourOnClockFace} ${halfOfDay}`;
+  return `${hourOnClockFace}:${minute} ${halfOfDay}`;
+}
+
 const els = {
   placeName: document.getElementById('place-name'),
   placeSun: document.getElementById('place-sun'),
@@ -30,6 +45,7 @@ const els = {
   sunsetDate: document.getElementById('sunset-date'),
   sunsetSave: document.getElementById('sunset-save'),
   sunsetStatus: document.getElementById('sunset-status'),
+  clockSelect: document.getElementById('clock-select'),
   rainAlerts: document.getElementById('rain-alerts'),
   rainAlertsToggle: document.getElementById('rain-alerts-toggle'),
   morningTime: document.getElementById('morning-time'),
@@ -126,7 +142,7 @@ async function viewAreaTemporarily(areaId) {
 
 async function loadWarnings() {
   try {
-    const params = new URLSearchParams({ day: forecastDay });
+    const params = new URLSearchParams({ day: forecastDay, clock: clockSetting() });
     if (selectedArea !== null) params.set('area', selectedArea);
     const res = await fetch(`/api/warnings?${params}`);
     if (!res.ok) throw new Error(`server said ${res.status}`);
@@ -230,7 +246,8 @@ function periodTiles(now, temperatures) {
         const opening = tile.getAttribute('aria-expanded') === 'false';
         for (const other of tiles.querySelectorAll('[aria-expanded]')) other.setAttribute('aria-expanded', 'false');
         tile.setAttribute('aria-expanded', String(opening));
-        hoursPanel.replaceChildren(hourStrip(period.hours));
+        const hours = period.hours.map((hour) => ({ ...hour, label: displayTime(hour.label) }));
+        hoursPanel.replaceChildren(hourStrip(hours));
         hoursPanel.hidden = !opening;
       };
     }
@@ -407,11 +424,10 @@ let forecastLoadedAt = 0;
 async function loadForecast(day = 'today') {
   els.forecast.setAttribute('aria-busy', 'true');
   try {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ clock: clockSetting() });
     if (selectedArea !== null) params.set('area', selectedArea);
     if (day === 'tomorrow') params.set('day', 'tomorrow');
-    const query = params.toString();
-    const res = await fetch(query ? `/api/forecast?${query}` : '/api/forecast');
+    const res = await fetch(`/api/forecast?${params}`);
     if (!res.ok) throw new Error(`server said ${res.status}`);
     const data = await res.json();
     if (data.sky_colours) document.body.dataset.skyColours = data.sky_colours;
@@ -423,7 +439,7 @@ async function loadForecast(day = 'today') {
       icon.textContent = emoji;
       const span = document.createElement('span');
       span.className = 'nowrap';
-      span.append(icon, ` ${hour}`);
+      span.append(icon, ` ${displayTime(hour)}`);
       return span;
     });
     els.placeName.textContent = data.area;
@@ -437,7 +453,7 @@ async function loadForecast(day = 'today') {
     if (data.updated_at) {
       const updated = document.createElement('span');
       updated.className = 'muted updated-note';
-      updated.textContent = `updated ${data.updated_at}`;
+      updated.textContent = `updated ${displayTime(data.updated_at)}`;
       heading.append(updated);
     }
 
@@ -684,7 +700,7 @@ els.rainInfoToggle.onclick = () => {
 };
 
 function renderRainStrip(data) {
-  els.rainUpdated.textContent = `updated ${data.updated_at}`;
+  els.rainUpdated.textContent = `updated ${displayTime(data.updated_at)}`;
   els.rainLegend.replaceChildren(...data.legend.map(({ level, text }) => {
     const item = document.createElement('li');
     const swatch = document.createElement('span');
@@ -702,7 +718,7 @@ function renderRainStrip(data) {
         const share = Math.min(step.rate / scale, 1) * 100;
         bar.style.height = `max(3px, ${share}%)`;
       }
-      bar.title = `${step.time} · ${step.rate.toFixed(1)} mm/h`;
+      bar.title = `${displayTime(step.time)} · ${step.rate.toFixed(1)} mm/h`;
       return bar;
     })
   );
@@ -713,9 +729,10 @@ function renderRainStrip(data) {
       cell.className = 'rain-tick';
       const [hour, minute] = step.time.split(':');
       const roundTime = Number(minute) % 30 < 5;
-      if (index === 0 || (roundTime && index >= 3)) {
+      const roomForLabel = index >= 3 && index <= data.steps.length - 3;
+      if (index === 0 || (roundTime && roomForLabel)) {
         const label = document.createElement('span');
-        label.textContent = index === 0 ? step.time : `${hour}:${Number(minute) < 30 ? '00' : '30'}`;
+        label.textContent = displayTime(index === 0 ? step.time : `${hour}:${Number(minute) < 30 ? '00' : '30'}`);
         cell.append(label);
       }
       return cell;
@@ -946,7 +963,7 @@ async function showSubscriptionOptions() {
 
 function renderMorningTime(selected, options) {
   els.morningTimeSelect.replaceChildren(
-    ...options.map((value) => new Option(value, value, false, value === selected))
+    ...options.map((value) => new Option(displayTime(value), value, false, value === selected))
   );
   els.morningTimeSelect.onchange = () => saveMorningTime(els.morningTimeSelect.value, selected);
   els.morningTime.hidden = false;
@@ -1292,6 +1309,14 @@ settingsDetails.open = localStorage.getItem(SETTINGS_OPEN_KEY) !== 'no';
 settingsDetails.ontoggle = () => {
   localStorage.setItem(SETTINGS_OPEN_KEY, settingsDetails.open ? 'yes' : 'no');
   updateSettingsSummary();
+};
+
+els.clockSelect.value = clockSetting();
+els.clockSelect.onchange = () => {
+  localStorage.setItem(CLOCK_KEY, els.clockSelect.value);
+  for (const option of els.morningTimeSelect.options) option.text = displayTime(option.value);
+  loadForecast(forecastDay);
+  loadNearTermForecast();
 };
 
 function updateSettingsSummary() {

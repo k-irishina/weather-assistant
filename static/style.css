@@ -294,6 +294,10 @@ h2 {
   line-height: 1.4;
 }
 
+#clock-setting {
+  margin-top: 1.25rem;
+}
+
 #notifications {
   margin-top: 1.25rem;
   padding-top: 1.25rem;
