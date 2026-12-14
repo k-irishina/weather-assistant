@@ -1240,6 +1240,8 @@ div.period-tile .period-tile-value {
   border-radius: .5rem;
   overflow: hidden;
   background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+  --photo-x: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours));
+  --frost: rgb(255 255 255 / 60%);
 }
 
 .hour-box::before {
@@ -1250,7 +1252,7 @@ div.period-tile .period-tile-value {
   background-image: var(--photo, none);
   background-size: 100cqw auto;
   background-repeat: no-repeat;
-  background-position: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours)) var(--photo-y, center);
+  background-position: var(--photo-x) var(--photo-y, center);
   opacity: var(--photo-opacity, .6);
 }
 
@@ -1264,25 +1266,21 @@ div.period-tile .period-tile-value {
   filter: brightness(.6);
 }
 
-.hour-box.unsure::before {
-  inset: -6px;
-  filter: blur(3px);
-}
-
-.hour-box.night.unsure::before {
-  filter: blur(3px) brightness(.6);
-}
-
 .hour-box.unsure::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-color: rgb(255 255 255 / 40%);
+  background-image: linear-gradient(var(--frost), var(--frost)), var(--photo, none);
+  background-size: auto, 100cqw auto;
+  background-repeat: no-repeat;
+  background-position: 0 0, var(--photo-x) var(--photo-y, center);
+  filter: blur(2px);
+  mask-image: repeating-linear-gradient(135deg, #000 0 6px, transparent 6px 10px);
 }
 
-.hour-box.unsure .hour-amount {
-  color: var(--muted);
+.hour-box.night.unsure::after {
+  filter: blur(2px) brightness(.6);
 }
 
 .hour-label {
@@ -1335,13 +1333,14 @@ div.period-tile .period-tile-value {
 }
 
 @media (prefers-color-scheme: dark) {
-  .hour-box.unsure::after {
-    background-color: color-mix(in srgb, var(--card) 45%, transparent);
+  .hour-box {
+    --frost: rgb(255 255 255 / 20%);
   }
 
   .hour-box.sun { --photo: url('/backdrops/sun-dark.jpg'); }
 
-  .hour-box::before {
+  .hour-box::before,
+  .hour-box.unsure::after {
     opacity: calc(var(--photo-opacity, .6) * .7);
   }
 
