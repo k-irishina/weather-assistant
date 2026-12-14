@@ -71,7 +71,6 @@ const els = {
 
 let registration = null;
 let selectedArea = null;
-let isAdminUser = false;
 
 // if not subscribed, enables us to keep users location in browser
 const AREA_KEY = 'weather-assistant-area';
@@ -259,11 +258,7 @@ function periodTiles(now, temperatures) {
         for (const other of tiles.querySelectorAll('[aria-expanded]')) other.setAttribute('aria-expanded', 'false');
         tile.setAttribute('aria-expanded', String(opening));
         const hours = period.hours.map((hour) => ({ ...hour, label: displayTime(hour.label) }));
-        if (isAdminUser) {
-          hoursPanel.replaceChildren(weatherHourBoxes(hours));
-        } else {
-          hoursPanel.replaceChildren(hourStrip(hours));
-        }
+        hoursPanel.replaceChildren(weatherHourBoxes(hours));
         hoursPanel.hidden = !opening;
       };
     }
@@ -388,7 +383,7 @@ function weatherHourBoxes(hours) {
   if (hours.some((hour) => hour.weather.unsure)) {
     const note = document.createElement('p');
     note.className = 'muted hour-note';
-    note.textContent = 'Frosted: may stay dry';
+    note.textContent = 'Striped: may stay dry';
     wrapper.append(note);
   }
   return wrapper;
@@ -1028,8 +1023,6 @@ async function showSubscriptionOptions() {
     renderWeekendMorning(weekendMorningPush);
     updatePushSummary();
 
-    isAdminUser = isAdmin;
-    document.body.classList.toggle('admin-user', isAdmin);
     if (!isAdmin) return;
     els.testButton.hidden = false;
     els.testButton.disabled = false;

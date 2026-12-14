@@ -1166,10 +1166,6 @@ button.period-tile[aria-expanded="true"] {
   opacity: .65;
 }
 
-body:not(.admin-user) .period-tile-wind {
-  display: none;
-}
-
 .period-tile-value {
   display: flex;
   flex-wrap: wrap;
