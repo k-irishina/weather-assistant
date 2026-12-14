@@ -29,7 +29,10 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 class RevalidatingStaticFiles(StaticFiles):
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)
-        response.headers["Cache-Control"] = "no-cache"
+        if Path(response.path).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"):
+            response.headers["Cache-Control"] = "max-age=86400"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
 

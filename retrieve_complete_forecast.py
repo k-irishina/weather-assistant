@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 import analysis_constants as constants
@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 _failed_at: dict[int, datetime] = {}
 latest_full_forecast: dict[int, list] = {}
+_sun_times: dict[date, dict[int, db.SunriseTimes]] = {}
 
 def hourly_entries(entries: list, user_area: area.Area) -> list:
     day_after_tomorrow = user_area.region.today() + timedelta(days=2)
@@ -62,15 +63,12 @@ def fetch_forecast_for_area_id(area_id):
     _failed_at.pop(user_area.id, None)
     log.debug('Headers: ' + str(response.headers))
 
-    # for now, also storing full data into a file
-    BASE_DIR = Path(__file__).resolve().parent
-    DATA_DIR = BASE_DIR / "data"
-    DATA_DIR.mkdir(exist_ok=True)
 
-    jsonname = datetime.today().strftime("%d-%m-%Y-%H:%M-") + f"{user_area.display_name}-complete.json"
-    json_path = DATA_DIR / jsonname
-    with json_path.open('w') as f:
-        json.dump(data, f, indent=4)
+    data_dir = Path(__file__).resolve().parent / "data"
+    if data_dir.is_dir():
+        jsonname = datetime.today().strftime("%d-%m-%Y-%H:%M-") + f"{user_area.display_name}-complete.json"
+        with (data_dir / jsonname).open('w') as f:
+            json.dump(data, f, indent=4)
 
     forecast_created_at = json_processor.created_at_utc(data)
 
@@ -106,14 +104,22 @@ def fetch_sunset_sunrise(user_id) -> db.SunriseTimes:
 
 def fetch_sunset_sunrise_for_area(user_area: area.Area) -> db.SunriseTimes:
     today = user_area.region.today()
-    stored = db.fetch_sunrise_sunset(user_area, today)
-    if stored:
-        return stored
+    if today not in _sun_times:
+        _sun_times.clear()
+        _sun_times[today] = {}
+    if user_area.id in _sun_times[today]:
+        return _sun_times[today][user_area.id]
 
-    sun = yr_requests.get_sun_times(user_area, today)
-    if sun:
-        db.store_city_sunset_sunrise_times(user_area, today, *sun)
-    else:
-        # if celestial is down, we reuse the last stored time
-        db.reuse_sun_times_for(user_area, today)
-    return db.fetch_sunrise_sunset(user_area, today) or {"sunrise_time": time(7, 0), "sunset_time": time(17, 0)}
+    stored = db.fetch_sunrise_sunset(user_area, today)
+    if not stored:
+        sun = yr_requests.get_sun_times(user_area, today)
+        if sun:
+            db.store_city_sunset_sunrise_times(user_area, today, *sun)
+        else:
+            # if celestial is down, we reuse the last stored time
+            db.reuse_sun_times_for(user_area, today)
+        stored = db.fetch_sunrise_sunset(user_area, today)
+    if not stored:
+        return {"sunrise_time": time(7, 0), "sunset_time": time(17, 0)}
+    _sun_times[today][user_area.id] = stored
+    return stored

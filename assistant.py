@@ -373,8 +373,9 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
         area_obj, forecast_day, "next_1_hours", "precipitation_amount"
     )
     if day == "today":
-        precipitation_pct_by_hour = with_radar(area_obj, forecast_day, precipitation_pct_by_hour)
-        precipitation_amounts = with_radar_amounts(area_obj, forecast_day, precipitation_amounts)
+        radar = fresh_radar_series(area_obj)
+        precipitation_pct_by_hour = with_radar(area_obj, forecast_day, precipitation_pct_by_hour, radar)
+        precipitation_amounts = with_radar_amounts(area_obj, forecast_day, precipitation_amounts, radar)
     window_pct_by_hour = db_connector.hourly_precipitation(
         area_obj, forecast_day, "next_6_hours", "probability_of_precipitation"
     )
@@ -452,13 +453,32 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
     )
 
 
+_past_day_readings: dict[date, dict[int, tuple[dict, dict]]] = {}  # past date -> area id -> temperatures, wind
+
+
+def readings_for_past_day(area_obj: area.Area, past_day: date) -> tuple[dict, dict]:
+    if past_day not in _past_day_readings:
+        _past_day_readings.clear()
+        _past_day_readings[past_day] = {}
+    if area_obj.id not in _past_day_readings[past_day]:
+        _past_day_readings[past_day][area_obj.id] = (
+            db_connector.select_related_temperatures(area_obj, past_day),
+            db_connector.evaluate_wind(area_obj, past_day),
+        )
+    return _past_day_readings[past_day][area_obj.id]
+
+
 def compare_with_previous_day(
     area_obj: area.Area, forecast_day: date, temperatures: dict, wind_by_hour: dict[time, db_connector.WindReading]
 ) -> Optional[WeatherCondition]:
     previous_day = forecast_day - timedelta(days=1)
     previous_name = "yesterday" if forecast_day == area_obj.region.today() else "today"
 
-    previous_temperatures = db_connector.select_related_temperatures(area_obj, previous_day)
+    if previous_day < area_obj.region.today():
+        previous_temperatures, previous_wind = readings_for_past_day(area_obj, previous_day)
+    else:
+        previous_temperatures = db_connector.select_related_temperatures(area_obj, previous_day)
+        previous_wind = db_connector.evaluate_wind(area_obj, previous_day)
     shared_periods = [
         key for key in previous_temperatures
         if previous_temperatures[key]["avg_temperature"] is not None
@@ -471,7 +491,6 @@ def compare_with_previous_day(
             - mean(float(previous_temperatures[key]["avg_temperature"]) for key in shared_periods)
         )
 
-    previous_wind = db_connector.evaluate_wind(area_obj, previous_day)
     tile_hours = []
     for hours, _ in constants.forecast_period_hours.values():
         tile_hours += [time(hour) for hour in hours]
@@ -519,11 +538,22 @@ def right_now_reading(area_obj: area.Area, hour: time, hourly_temperatures: dict
     return right_now
 
 
-def with_radar_amounts(area_obj: area.Area, forecast_day: date, amounts: dict[time, float]) -> dict[time, float]:
+def fresh_radar_series(area_obj: area.Area) -> Optional[near_term_forecast.NearTermSeries]:
     if not near_term_forecast.is_covered(area_obj):
-        return amounts
+        return None
     series = near_term_forecast.latest_series(area_obj)
     if series is None or not near_term_forecast.is_fresh(series, datetime.now(timezone.utc)):
+        return None
+    return series
+
+
+def with_radar_amounts(
+    area_obj: area.Area,
+    forecast_day: date,
+    amounts: dict[time, float],
+    series: Optional[near_term_forecast.NearTermSeries],
+) -> dict[time, float]:
+    if series is None:
         return amounts
 
     tz = area_obj.region.timezone
@@ -535,11 +565,13 @@ def with_radar_amounts(area_obj: area.Area, forecast_day: date, amounts: dict[ti
     return {**amounts, **radar_amounts}
 
 
-def with_radar(area_obj: area.Area, forecast_day: date, hourly: dict[time, float]) -> dict[time, float]:
-    if not near_term_forecast.is_covered(area_obj):
-        return hourly
-    series = near_term_forecast.latest_series(area_obj)
-    if series is None or not near_term_forecast.is_fresh(series, datetime.now(timezone.utc)):
+def with_radar(
+    area_obj: area.Area,
+    forecast_day: date,
+    hourly: dict[time, float],
+    series: Optional[near_term_forecast.NearTermSeries],
+) -> dict[time, float]:
+    if series is None:
         return hourly
 
     tz = area_obj.region.timezone
