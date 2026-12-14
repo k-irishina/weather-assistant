@@ -135,22 +135,71 @@ FIRST_PERIOD_HOUR = time(6)
 
 
 def _period_hours(
-    hourly_temperatures: dict, start: time, end: Optional[time], current_hour: Optional[time]
+    hourly_temperatures: dict, start: time, end: Optional[time], current_hour: Optional[time],
+    weather_by_hour: dict[time, dict],
 ) -> list[dict]:
     return [
-        {"label": hour.strftime("%H"), "temperature": _temperature(temperature)}
+        {"label": hour.strftime("%H"), "temperature": _temperature(temperature), "weather": weather_by_hour[hour]}
         for hour, temperature in sorted(hourly_temperatures.items())
         if start <= hour and (end is None or hour < end) and hour != current_hour
     ]
+
+
+def _weather_for_hour_boxes(report: assistant.ForecastReport) -> dict[time, dict]:
+    sunrise = report["sunrise_sunset"]["sunrise_time"]
+    sunset = report["sunrise_sunset"]["sunset_time"]
+    likely_hours = set(report["precipitation_high"])
+    wet_hours = likely_hours | set(report["precipitation_possible"]) | set(report["precipitation_window_hours"])
+    wet_kind = report["precipitation"]["name"]
+    if wet_kind not in ("rain", "sleet", "snow"):
+        wet_kind = "rain"
+
+    weather_by_hour = {}
+    for hour_number in range(24):
+        hour = time(hour_number)
+
+        sky = None
+        if hour in report["sunny_times"]:
+            sky = "sun"
+        if hour in report["overcast_times"]:
+            sky = "cloudy"
+
+        amount = float(report["precipitation_amounts"].get(hour, 0.0))
+        amount_text = None
+        if hour in wet_hours:
+            amount_text = f"{amount:.1f} mm" if amount >= 0.05 else "<0.1 mm"
+
+        wind = None
+        reading = report["wind_by_hour"].get(hour)
+        if reading is not None and reading.speed is not None:
+            strength = constants.wind_strength(reading.speed, reading.gust, reading.percentile_90)
+            if strength != constants.CALM:
+                wind = {
+                    "speed": round(float(reading.speed)),
+                    "gust": None if reading.gust is None else round(float(reading.gust)),
+                    "degrees": None if reading.direction is None else round(float(reading.direction)),
+                    "strength": strength,
+                }
+
+        weather_by_hour[hour] = {
+            "night": assistant.daylight_minutes(hour_number, hour_number, sunrise, sunset) < 30,
+            "sky": sky,
+            "precipitation": wet_kind if hour in wet_hours else None,
+            "unsure": hour in wet_hours and (hour not in likely_hours or amount < constants.rain_starting_rate),
+            "amount": amount_text,
+            "wind": wind,
+        }
+    return weather_by_hour
 
 
 def forecast_payload(report: assistant.ForecastReport) -> dict:
     periods = assistant.temperature_periods
     starts = [FIRST_PERIOD_HOUR] + [until for _, _, until in periods[:-1]]
     ends = [until for _, _, until in periods[:-1]] + [None]
+    weather_by_hour = _weather_for_hour_boxes(report)
     temperatures = {}
     for start, end, (label, key, _) in zip(starts, ends, periods):
-        hours = _period_hours(report["hourly_temperatures"], start, end, report["from_hour"])
+        hours = _period_hours(report["hourly_temperatures"], start, end, report["from_hour"], weather_by_hour)
         if key in report["temperatures"] and hours:
             temperatures[key] = {
                 "label": label,
@@ -166,7 +215,8 @@ def forecast_payload(report: assistant.ForecastReport) -> dict:
             "label": "Night",
             "temperature": _temperature(night["avg_temperature"]),
             "icon": _symbol_icon(night["symbol_code"]),
-            "hours": _period_hours(night["hourly_temperatures"], time(0), None, report["from_hour"]),
+            # after 21 these are tomorrow's hours: today's weather for them is cut off, so only "night" is set
+            "hours": _period_hours(night["hourly_temperatures"], time(0), None, report["from_hour"], weather_by_hour),
         }
         after_midnight = report["local_now"].hour < 5
         temperatures = {"night": night_tile, **temperatures} if after_midnight else {**temperatures, "night": night_tile}

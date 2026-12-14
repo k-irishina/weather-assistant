@@ -60,6 +60,7 @@ class ForecastReport(TypedDict):
     uv_index: float
     sunrise_sunset: db_connector.SunriseTimes
     sunny_times: dict[time, float]
+    overcast_times: dict[time, float]
     precipitation: Precipitation
     precipitation_high: list[time]
     precipitation_possible: list[time]
@@ -359,7 +360,7 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
         daylight = daylight_minutes(
             hours[0], hours[-1], sunrise_sunset["sunrise_time"], sunrise_sunset["sunset_time"])
         avg_temperatures[key]["symbol_code"] = period_symbol(symbols, hours, tie_hour, daylight)
-    sunny_times = db_connector.evaluate_clouds(
+    sunny_times, overcast_times = db_connector.evaluate_clouds(
         area_obj,
         forecast_day,
         sunrise_sunset["sunrise_time"],
@@ -385,6 +386,7 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
 
     from_hour = current_hour_cutoff(local_now, forecast_day)
     sunny_times = from_hour_onwards(sunny_times, from_hour)
+    overcast_times = from_hour_onwards(overcast_times, from_hour)
     precipitation_pct_by_hour = from_hour_onwards(precipitation_pct_by_hour, from_hour)
     precipitation_amounts = from_hour_onwards(precipitation_amounts, from_hour)
     window_pct_by_hour = from_hour_onwards(window_pct_by_hour, from_hour)
@@ -434,6 +436,7 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
         forecast_checked_at=forecast_checked_at,
         sunrise_sunset=sunrise_sunset,
         sunny_times=sunny_times,
+        overcast_times=overcast_times,
         precipitation=precipitation_type(hourly_temperatures, hourly_dew_points, precipitation_pct_by_hour),
         precipitation_high=outlook.high,
         precipitation_possible=outlook.possible,

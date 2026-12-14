@@ -71,6 +71,7 @@ const els = {
 
 let registration = null;
 let selectedArea = null;
+let isAdminUser = false;
 
 // if not subscribed, enables us to keep users location in browser
 const AREA_KEY = 'weather-assistant-area';
@@ -251,7 +252,11 @@ function periodTiles(now, temperatures) {
         for (const other of tiles.querySelectorAll('[aria-expanded]')) other.setAttribute('aria-expanded', 'false');
         tile.setAttribute('aria-expanded', String(opening));
         const hours = period.hours.map((hour) => ({ ...hour, label: displayTime(hour.label) }));
-        hoursPanel.replaceChildren(hourStrip(hours));
+        if (isAdminUser) {
+          hoursPanel.replaceChildren(weatherHourBoxes(hours));
+        } else {
+          hoursPanel.replaceChildren(hourStrip(hours));
+        }
         hoursPanel.hidden = !opening;
       };
     }
@@ -326,6 +331,69 @@ function hourStrip(hours) {
   return strip;
 }
 
+function weatherHourBoxes(hours) {
+  const panel = document.createElement('div');
+  panel.className = 'hour-panel';
+  panel.style.setProperty('--hours', hours.length);
+  const windLine = hours.some((hour) => hour.weather.wind);
+  const amountLine = hours.some((hour) => hour.weather.amount);
+
+  hours.forEach((hour, column) => {
+    const { weather } = hour;
+    const box = document.createElement('div');
+    box.className = 'hour-box';
+    box.style.setProperty('--col', column);
+    if (weather.night) box.classList.add('night');
+    if (weather.precipitation) box.classList.add(weather.precipitation);
+    if (weather.unsure) box.classList.add('unsure');
+    if (weather.sky && !weather.precipitation) box.classList.add(weather.sky);
+
+    const time = document.createElement('span');
+    time.className = 'hour-label';
+    time.textContent = hour.label;
+    const value = document.createElement('span');
+    value.textContent = hour.temperature === null ? '–' : `${hour.temperature}°`;
+    box.append(time, value);
+
+    if (windLine) {
+      const wind = document.createElement('span');
+      wind.className = 'hour-wind';
+      if (weather.wind) {
+        wind.dataset.strength = weather.wind.strength;
+        if (weather.wind.degrees !== null) wind.append(windArrow(weather.wind.degrees));
+        wind.append(weather.wind.gust === null ? `${weather.wind.speed}` : `${weather.wind.speed}(${weather.wind.gust})`);
+      }
+      box.append(wind);
+    }
+
+    if (amountLine) {
+      const amount = document.createElement('span');
+      amount.className = 'hour-amount';
+      amount.textContent = weather.amount || '';
+      box.append(amount);
+    }
+    panel.append(box);
+  });
+
+  const wrapper = document.createElement('div');
+  wrapper.append(panel);
+  if (hours.some((hour) => hour.weather.unsure)) {
+    const note = document.createElement('p');
+    note.className = 'muted hour-note';
+    note.textContent = 'Broken pattern: may well stay dry';
+    wrapper.append(note);
+  }
+  return wrapper;
+}
+
+function windArrow(degrees) {
+  const arrow = document.createElement('span');
+  arrow.className = 'wind-direction';
+  arrow.style.transform = `rotate(${degrees}deg)`;
+  arrow.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1v9M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return arrow;
+}
+
 function windStrip(groups) {
   const strip = document.createElement('ol');
   strip.className = 'temp-hours wind-hours';
@@ -336,13 +404,7 @@ function windStrip(groups) {
     time.className = 'temp-hour';
     time.textContent = hours;
     const value = document.createElement('span');
-    if (degrees !== null) {
-      const arrow = document.createElement('span');
-      arrow.className = 'wind-direction';
-      arrow.style.transform = `rotate(${degrees}deg)`;
-      arrow.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1v9M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      value.append(arrow);
-    }
+    if (degrees !== null) value.append(windArrow(degrees));
     value.append(gust === null ? `${speed}` : `${speed}(${gust})`);
     item.append(time, value);
     strip.append(item);
@@ -947,6 +1009,7 @@ async function showSubscriptionOptions() {
     renderWeekendMorning(weekendMorningPush);
     updatePushSummary();
 
+    isAdminUser = isAdmin;
     if (!isAdmin) return;
     els.testButton.hidden = false;
     els.testButton.disabled = false;

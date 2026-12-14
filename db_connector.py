@@ -168,7 +168,7 @@ def evaluate_clouds(
     date: date,
     sunrise: time,
     sunset: time,
-) -> dict[time, float]:
+) -> tuple[dict[time, float], dict[time, float]]:
     timezone = str(area.region.timezone)
     day_start, day_end = local_day_bounds(area, date)
     with connpool.connection() as conn:
@@ -208,13 +208,18 @@ def evaluate_clouds(
             )
             results = cursor.fetchall()
 
-            unique_cloud_coverage = {
+            sunny_hours = {
                 hour: total
                 for hour, total, low, medium in results
                 if analysis_constants.is_sunny(total, low, medium)
             }
+            overcast_hours = {
+                hour: total
+                for hour, total, low, medium in results
+                if total is not None and float(total) >= analysis_constants.max_total_clouds_when_weighted
+            }
 
-    return unique_cloud_coverage
+    return sunny_hours, overcast_hours
 
 
 def hourly_precipitation(

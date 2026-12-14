@@ -1219,6 +1219,128 @@ div.period-tile .period-tile-value {
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
+.hour-panel {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(var(--hours), 1fr);
+  gap: .3rem;
+  margin: 4px 0 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.hour-box {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .2rem;
+  padding: .4rem .1rem .45rem;
+  border-radius: .5rem;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.hour-box.night {
+  background-color: color-mix(in srgb, #1c2d73 13%, transparent);
+}
+
+.hour-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--photo, none);
+  background-size: 100cqw auto;
+  background-repeat: no-repeat;
+  background-position: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours)) var(--photo-y, center);
+  opacity: var(--photo-opacity, .6);
+}
+
+.hour-box.sun { --photo: url('/backdrops/sun.jpg'); --photo-y: 0%; --photo-opacity: .8; }
+.hour-box.cloudy { --photo: url('/backdrops/cloudy.jpg'); }
+.hour-box.rain { --photo: url('/backdrops/rain.jpg'); }
+.hour-box.snow,
+.hour-box.sleet { --photo: url('/backdrops/snow.jpg'); --photo-y: 10%; --photo-opacity: .95; }
+
+.hour-box.unsure::before {
+  mask-image: repeating-linear-gradient(135deg, #000 0 5px, rgb(0 0 0 / 25%) 5px 8px);
+}
+
+.hour-box.unsure .hour-amount {
+  color: var(--muted);
+}
+
+.hour-label {
+  font-size: .8rem;
+  color: var(--muted);
+}
+
+.hour-box:is(.sun, .cloudy, .rain, .snow, .sleet) .hour-label {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+.hour-wind {
+  align-self: stretch;
+  min-height: 1.35rem;
+  margin: 0 .15rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  line-height: 1.35rem;
+  white-space: nowrap;
+}
+
+.hour-wind[data-strength="moderate"] {
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.hour-wind[data-strength="strong"] {
+  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.hour-wind .wind-direction {
+  margin-right: .1rem;
+}
+
+.hour-wind svg {
+  width: 10px;
+  height: 10px;
+}
+
+.hour-amount {
+  min-height: 1.1rem;
+  font-size: .75rem;
+  line-height: 1.1rem;
+  white-space: nowrap;
+}
+
+.hour-note {
+  margin: .35rem 0 0;
+  font-size: .8rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hour-box.night {
+    background-color: color-mix(in srgb, #000 28%, transparent);
+  }
+
+  .hour-box.sun { --photo: url('/backdrops/sun-dark.jpg'); }
+
+  .hour-box::before {
+    opacity: calc(var(--photo-opacity, .6) * .7);
+  }
+
+  .hour-box.sun::before {
+    opacity: 1;
+  }
+
+  .hour-box:is(.sun, .cloudy, .rain, .snow, .sleet) {
+    text-shadow: 0 1px 3px rgb(0 0 0 / 75%);
+  }
+}
+
 body:not(.glitter-mode)[data-sky-colours] {
   --accent: var(--sky-from);
   --line: color-mix(in srgb, var(--accent) 16%, var(--card));
