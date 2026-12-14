@@ -717,12 +717,12 @@ optgroup {
   color: var(--muted);
 }
 
-.conditions li[data-kind="walk"] {
+#week .conditions li {
   font-size: .9rem;
   color: color-mix(in srgb, var(--accent) 40%, var(--muted));
 }
 
-.conditions li[data-kind="walk"] .condition-mark {
+.conditions .condition-mark:empty {
   display: none;
 }
 
