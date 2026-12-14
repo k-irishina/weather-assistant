@@ -1239,7 +1239,7 @@ div.period-tile .period-tile-value {
   padding: .4rem .1rem .45rem;
   border-radius: .5rem;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--ink) 5%, var(--card));
+  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
   --photo-x: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours));
   --frost: rgb(255 255 255 / 60%);
 }
@@ -1262,6 +1262,10 @@ div.period-tile .period-tile-value {
 .hour-box.rain { --hour-photo: url('/backdrops/rain.jpg'); }
 .hour-box.snow,
 .hour-box.sleet { --hour-photo: url('/backdrops/snow.jpg'); --photo-y: 10%; --photo-opacity: .95; }
+
+.hour-box:is(.sun, .cloudy, .rain, .snow, .sleet) {
+  background-color: color-mix(in srgb, var(--ink) 5%, var(--card));
+}
 
 .hour-box.night::before {
   filter: brightness(.6);
