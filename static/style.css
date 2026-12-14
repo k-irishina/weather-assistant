@@ -1155,10 +1155,15 @@ button.period-tile[aria-expanded="true"] {
   margin-top: auto;
   padding: 0 .45rem;
   border-radius: 999px;
-  font-size: .8rem;
+  font-size: .72rem;
   line-height: 1.4rem;
   white-space: nowrap;
   background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.hour-wind[data-strength="calm"],
+.period-tile-wind[data-strength="calm"] {
+  opacity: .65;
 }
 
 body:not(.admin-user) .period-tile-wind {
@@ -1245,7 +1250,7 @@ div.period-tile .period-tile-value {
 .hour-panel {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(var(--hours), 1fr);
+  grid-template-columns: repeat(var(--columns), 1fr);
   gap: .3rem;
   margin: 4px 0 8px;
   font-variant-numeric: tabular-nums;
@@ -1263,7 +1268,7 @@ div.period-tile .period-tile-value {
   border-radius: .5rem;
   overflow: hidden;
   background-color: color-mix(in srgb, var(--ink) 5%, transparent);
-  --photo-x: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours));
+  --photo-x: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--columns));
   --frost: rgb(255 255 255 / 60%);
 }
 
@@ -1327,7 +1332,7 @@ div.period-tile .period-tile-value {
   min-height: 1.35rem;
   margin: 0 .15rem;
   border-radius: 999px;
-  font-size: .75rem;
+  font-size: .68rem;
   line-height: 1.35rem;
   white-space: nowrap;
 }

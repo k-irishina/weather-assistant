@@ -341,7 +341,8 @@ function hourStrip(hours) {
 function weatherHourBoxes(hours) {
   const panel = document.createElement('div');
   panel.className = 'hour-panel';
-  panel.style.setProperty('--hours', hours.length);
+  const columns = hours.length > 6 ? Math.ceil(hours.length / 2) : hours.length;
+  panel.style.setProperty('--columns', columns);
   const windLine = hours.some((hour) => hour.weather.wind);
   const amountLine = hours.some((hour) => hour.weather.amount);
 
@@ -349,7 +350,7 @@ function weatherHourBoxes(hours) {
     const { weather } = hour;
     const box = document.createElement('div');
     box.className = 'hour-box';
-    box.style.setProperty('--col', column);
+    box.style.setProperty('--col', column % columns);
     if (weather.night) box.classList.add('night');
     if (weather.precipitation) box.classList.add(weather.precipitation);
     if (weather.unsure) box.classList.add('unsure');
