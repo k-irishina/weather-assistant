@@ -153,6 +153,7 @@ def _weather_for_hour_boxes(report: assistant.ForecastReport) -> dict[time, dict
     wet_kind = report["precipitation"]["name"]
     if wet_kind not in ("rain", "sleet", "snow"):
         wet_kind = "rain"
+    unsure_below_mm = constants.rain_starting_rate if wet_kind == "rain" else 0.2
 
     weather_by_hour = {}
     for hour_number in range(24):
@@ -184,7 +185,7 @@ def _weather_for_hour_boxes(report: assistant.ForecastReport) -> dict[time, dict
             "night": assistant.daylight_minutes(hour_number, hour_number, sunrise, sunset) < 30,
             "sky": sky,
             "precipitation": wet_kind if hour in wet_hours else None,
-            "unsure": hour in wet_hours and (hour not in likely_hours or amount < constants.rain_starting_rate),
+            "unsure": hour in wet_hours and (hour not in likely_hours or amount < unsure_below_mm),
             "amount": amount_text,
             "wind": wind,
         }
