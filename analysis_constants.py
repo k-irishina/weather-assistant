@@ -42,7 +42,6 @@ max_bridge_gap_hours = 1
 min_mostly_rainy_hours = 6
 # rain people don't care that much about
 push_light_rain_mm = 1.0
-push_min_precipitation_probability = 40.0
 
 moderate_gust_speed = 6.5
 strong_gust_speed = 9.0
@@ -81,6 +80,7 @@ radar_max_age_minutes = 25
 radar_trusted_dry_minutes = 90
 
 rain_episode_gap_minutes = 30
+max_unforeseen_alerts_per_day = 2
 
 CALM = "calm"
 MODERATE = "moderate"

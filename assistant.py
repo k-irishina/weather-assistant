@@ -699,7 +699,7 @@ def compact_precipitation_text(report: ForecastReport) -> str:
         faint_hours = {
             hour for hour in hours
             if report["precipitation_amounts"].get(hour, 0.0) < min_push_mm
-            or report["precipitation_chances"].get(hour, 0.0) < constants.push_min_precipitation_probability
+            or report["precipitation_chances"].get(hour, 0.0) < constants.high_possibility_precipitation
         }
         kept_hours = []
         for interval in split_into_intervals(hours):

@@ -193,6 +193,11 @@ def check_area_for_rain(area_obj: area.Area) -> Optional[RainAlert]:
         log.info("Rain alert for %s suppressed, same rain as the last alert", area_obj.display_name)
         return None
 
+    start_of_today, _ = db.local_day_bounds(area_obj, local_now.date())
+    if alert.kind == UNFORESEEN and db.rain_alerts_sent_since(area_obj, UNFORESEEN, start_of_today) >= constants.max_unforeseen_alerts_per_day:
+        log.info("Rain alert for %s suppressed, enough forecast-missed alerts today", area_obj.display_name)
+        return None
+
     title, body = alert_text(alert, area_obj, assistant.precipitation_kind_next_hours(area_obj))
     recipients = web_push.send_to_rain_subscribers(area_obj, title, body)
     db.log_rain_alert(area_obj, alert.kind, alert.starts_at,

@@ -941,6 +941,20 @@ def last_rain_alert(area_obj: area.Area) -> Optional[tuple[str, datetime, dateti
             return cur.fetchone()
 
 
+def rain_alerts_sent_since(area_obj: area.Area, kind: str, since: datetime) -> int:
+    with connpool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*)
+                FROM rain_alert_log
+                WHERE area = %s AND kind = %s AND sent_at >= %s
+                """,
+                (area_obj.id, kind, since),
+            )
+            return cur.fetchone()[0]
+
+
 def log_rain_alert(
     area_obj: area.Area, kind: str, starts_at: datetime, ends_at: datetime,
     peak_rate: float, recipients: int,
