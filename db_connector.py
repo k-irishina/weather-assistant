@@ -895,6 +895,7 @@ def rain_alert_subscriptions_for_area(
 def morning_baseline_precipitation(
     area_obj: area.Area, issued_before: datetime
 ) -> Optional[dict[datetime, float]]:
+    _, end_of_today = local_day_bounds(area_obj, issued_before.date())
     with connpool.connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -903,6 +904,7 @@ def morning_baseline_precipitation(
                        (forecast_data->'next_1_hours'->>'probability_of_precipitation')::numeric
                 FROM forecast_complete
                 WHERE area = %(area)s
+                  AND forecast_time < %(end_of_today)s
                   AND forecast_created_at = (
                       SELECT MAX(forecast_created_at)
                       FROM forecast_complete
@@ -910,7 +912,7 @@ def morning_baseline_precipitation(
                         AND forecast_created_at <= %(issued_before)s
                   )
                 """,
-                {"area": area_obj.id, "issued_before": issued_before},
+                {"area": area_obj.id, "issued_before": issued_before, "end_of_today": end_of_today},
             )
             rows = cur.fetchall()
 
