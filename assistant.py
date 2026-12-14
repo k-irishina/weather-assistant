@@ -217,7 +217,7 @@ def week_preview(area_obj: area.Area) -> list[dict]:
 
         wet_steps = steps_with_likely_rain(daytime_steps)
         precipitation = None
-        if len(wet_steps) >= 2:
+        if wet_steps:
             precipitation = precipitation_type_for_steps(wet_steps)
 
         daylight = sun_and_wind_in_daylight(entries_by_day[day], area_obj, sunrise, sunset)
@@ -232,6 +232,7 @@ def week_preview(area_obj: area.Area) -> list[dict]:
             "symbol_code": most_common_daytime_symbol(steps, daytime_steps),
             "night_low": steps[0]["next_6_hours"].get("air_temperature_min"),
             "precipitation": precipitation,
+            "precipitation_mm": sum(step["next_6_hours"].get("precipitation_amount") or 0 for step in steps),
             "walk": walk,
         })
     return week
@@ -243,16 +244,34 @@ def walk_sun_text(walk: dict) -> str:
     return format_hours(bridge_gaps(walk["sunny_hours"], constants.max_bridge_gap_hours))
 
 
+def days_text(days: list[date], tomorrow: date) -> str:
+    names = ["tomorrow" if day == tomorrow else f"{day:%A}" for day in days]
+    text = names[-1] if len(names) == 1 else f'{", ".join(names[:-1])} and {names[-1]}'
+    return text if days[0] == tomorrow else f"on {text}"
+
+
+def snow_melt_day(week: list[dict], snow_days: list[date]) -> Optional[date]:
+    snow_left = sum(preview["precipitation_mm"] for preview in week if preview["day"] in snow_days)
+    for preview in week:
+        if preview["day"] > snow_days[-1]:
+            snow_left -= max(preview["avg_temperature"], 0) * constants.snow_melt_mm_per_degree_day
+            if snow_left <= 0:
+                return preview["day"]
+    return None
+
+
 def week_conditions(week: list[dict]) -> list[WeatherCondition]:
     items = []
     days_by_kind = {}
     for preview in week:
         if preview["precipitation"]:
-            days_by_kind.setdefault(preview["precipitation"]["name"], []).append(preview)
-    for name, previews in days_by_kind.items():
-        day_names = ", ".join(preview["day"].strftime("%a") for preview in previews)
-        items.append(WeatherCondition(
-            kind="rain", emoji=previews[0]["precipitation"]["emoji_active"], text=f"{name.capitalize()} {day_names}"))
+            days_by_kind.setdefault(preview["precipitation"]["name"], []).append(preview["day"])
+    for name, days in days_by_kind.items():
+        text = f"{name.capitalize()} {days_text(days, week[0]['day'])}"
+        melt_day = snow_melt_day(week, days) if name == "snow" else None
+        if melt_day:
+            text += f", should melt by {melt_day:%A}"
+        items.append(WeatherCondition(kind="rain", emoji="", text=text))
 
     walk_days = [preview for preview in week if preview["walk"]]
     best = None
@@ -673,10 +692,14 @@ def compact_precipitation_text(report: ForecastReport) -> str:
     if hours:
         hours = bridge_gaps(hours, constants.max_bridge_gap_hours)
         # removing faint hours from push to not mislead users
+        if precipitation["name"] in ("snow", "sleet"):
+            min_push_mm = constants.rain_starting_rate
+        else:
+            min_push_mm = constants.push_light_rain_mm
         faint_hours = {
             hour for hour in hours
-            if report["precipitation_amounts"].get(hour, 0.0) < constants.push_light_rain_mm
-            or report["precipitation_chances"].get(hour, 0.0) < constants.confident_hour_probability
+            if report["precipitation_amounts"].get(hour, 0.0) < min_push_mm
+            or report["precipitation_chances"].get(hour, 0.0) < constants.push_min_precipitation_probability
         }
         kept_hours = []
         for interval in split_into_intervals(hours):
@@ -958,7 +981,8 @@ def precipitation_conditions(
         })
     dry = hours_without_rain(rainy_hours, from_hour)
     mostly_rainy = len(rainy_hours) >= len(dry) and len(rainy_hours) >= constants.min_mostly_rainy_hours
-    if mostly_rainy:
+    dry_then_rain_to_the_end = len(dry) > 0 and len(rainy_hours) > 0 and max(dry) < min(rainy_hours)
+    if mostly_rainy and not dry_then_rain_to_the_end:
         heaviest = max(amounts.get(hour, 0.0) for hour in rainy_hours)
         intensity = f"Light {name}" if heaviest < constants.moderate_rain_rate else name.capitalize()
         if len(dry) >= 2:

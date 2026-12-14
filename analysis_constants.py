@@ -42,6 +42,7 @@ max_bridge_gap_hours = 1
 min_mostly_rainy_hours = 6
 # rain people don't care that much about
 push_light_rain_mm = 1.0
+push_min_precipitation_probability = 40.0
 
 moderate_gust_speed = 6.5
 strong_gust_speed = 9.0
@@ -57,6 +58,8 @@ metalert_refresh_minutes = 300
 min_wet_steps = 2
 
 min_shown_uv_index = 2.5
+
+snow_melt_mm_per_degree_day = 3.0
 
 min_shown_temperature_change = 2
 min_shown_wind_increase = 3.0
