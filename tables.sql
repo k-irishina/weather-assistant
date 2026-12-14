@@ -30,7 +30,9 @@ CREATE TABLE sunrise(
 
 CREATE INDEX region_id_for_date ON sunrise(for_date, region_id);
 
-CREATE INDEX idx_forecast_complete_area_time ON forecast_complete(area, forecast_time);
+CREATE INDEX idx_forecast_complete_area_time_id ON forecast_complete(area, forecast_time, id);
+
+CREATE INDEX idx_forecast_complete_area_created ON forecast_complete(area, forecast_created_at DESC);
 
 CREATE TABLE web_subscriptions(
              id SERIAL PRIMARY KEY,
