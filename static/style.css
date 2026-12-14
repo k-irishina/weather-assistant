@@ -1242,10 +1242,6 @@ div.period-tile .period-tile-value {
   background-color: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.hour-box.night {
-  background-color: color-mix(in srgb, #1c2d73 13%, transparent);
-}
-
 .hour-box::before {
   content: "";
   position: absolute;
@@ -1264,8 +1260,25 @@ div.period-tile .period-tile-value {
 .hour-box.snow,
 .hour-box.sleet { --photo: url('/backdrops/snow.jpg'); --photo-y: 10%; --photo-opacity: .95; }
 
+.hour-box.night::before {
+  filter: brightness(.6);
+}
+
 .hour-box.unsure::before {
-  mask-image: repeating-linear-gradient(135deg, #000 0 5px, rgb(0 0 0 / 25%) 5px 8px);
+  inset: -6px;
+  filter: blur(3px);
+}
+
+.hour-box.night.unsure::before {
+  filter: blur(3px) brightness(.6);
+}
+
+.hour-box.unsure::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: rgb(255 255 255 / 40%);
 }
 
 .hour-box.unsure .hour-amount {
@@ -1322,8 +1335,8 @@ div.period-tile .period-tile-value {
 }
 
 @media (prefers-color-scheme: dark) {
-  .hour-box.night {
-    background-color: color-mix(in srgb, #000 28%, transparent);
+  .hour-box.unsure::after {
+    background-color: color-mix(in srgb, var(--card) 45%, transparent);
   }
 
   .hour-box.sun { --photo: url('/backdrops/sun-dark.jpg'); }

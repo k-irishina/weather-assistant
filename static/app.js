@@ -380,7 +380,7 @@ function weatherHourBoxes(hours) {
   if (hours.some((hour) => hour.weather.unsure)) {
     const note = document.createElement('p');
     note.className = 'muted hour-note';
-    note.textContent = 'Broken pattern: may well stay dry';
+    note.textContent = 'Frosted: may stay dry';
     wrapper.append(note);
   }
   return wrapper;
