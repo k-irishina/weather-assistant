@@ -1239,7 +1239,7 @@ div.period-tile .period-tile-value {
   padding: .4rem .1rem .45rem;
   border-radius: .5rem;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+  background-color: color-mix(in srgb, var(--ink) 5%, var(--card));
   --photo-x: calc(var(--col, 0) * -1 * (100cqw + .3rem) / var(--hours));
   --frost: rgb(255 255 255 / 60%);
 }
@@ -1249,18 +1249,19 @@ div.period-tile .period-tile-value {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: var(--photo, none);
+  border-radius: inherit;
+  background-image: var(--hour-photo, none);
   background-size: 100cqw auto;
   background-repeat: no-repeat;
   background-position: var(--photo-x) var(--photo-y, center);
   opacity: var(--photo-opacity, .6);
 }
 
-.hour-box.sun { --photo: url('/backdrops/sun.jpg'); --photo-y: 0%; --photo-opacity: .8; }
-.hour-box.cloudy { --photo: url('/backdrops/cloudy.jpg'); }
-.hour-box.rain { --photo: url('/backdrops/rain.jpg'); }
+.hour-box.sun { --hour-photo: url('/backdrops/sun.jpg'); --photo-y: 0%; --photo-opacity: .8; }
+.hour-box.cloudy { --hour-photo: url('/backdrops/cloudy.jpg'); }
+.hour-box.rain { --hour-photo: url('/backdrops/rain.jpg'); }
 .hour-box.snow,
-.hour-box.sleet { --photo: url('/backdrops/snow.jpg'); --photo-y: 10%; --photo-opacity: .95; }
+.hour-box.sleet { --hour-photo: url('/backdrops/snow.jpg'); --photo-y: 10%; --photo-opacity: .95; }
 
 .hour-box.night::before {
   filter: brightness(.6);
@@ -1271,7 +1272,8 @@ div.period-tile .period-tile-value {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: linear-gradient(var(--frost), var(--frost)), var(--photo, none);
+  border-radius: inherit;
+  background-image: linear-gradient(var(--frost), var(--frost)), var(--hour-photo, none);
   background-size: auto, 100cqw auto;
   background-repeat: no-repeat;
   background-position: 0 0, var(--photo-x) var(--photo-y, center);
@@ -1337,7 +1339,7 @@ div.period-tile .period-tile-value {
     --frost: rgb(255 255 255 / 20%);
   }
 
-  .hour-box.sun { --photo: url('/backdrops/sun-dark.jpg'); }
+  .hour-box.sun { --hour-photo: url('/backdrops/sun-dark.jpg'); }
 
   .hour-box::before,
   .hour-box.unsure::after {
