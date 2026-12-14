@@ -131,7 +131,7 @@ def _symbol_icon(symbol_code: Optional[str]) -> Optional[str]:
     return f"/icons/weather-icons/{symbol_code}.png"
 
 
-FIRST_PERIOD_HOUR = time(6)
+FIRST_PERIOD_HOUR = time(5)
 
 
 def _period_hours(
@@ -172,14 +172,13 @@ def _weather_for_hour_boxes(report: assistant.ForecastReport) -> dict[time, dict
         wind = None
         reading = report["wind_by_hour"].get(hour)
         if reading is not None and reading.speed is not None:
-            strength = constants.wind_strength(reading.speed, reading.gust, reading.percentile_90)
-            if strength != constants.CALM:
-                wind = {
-                    "speed": round(float(reading.speed)),
-                    "gust": None if reading.gust is None else round(float(reading.gust)),
-                    "degrees": None if reading.direction is None else round(float(reading.direction)),
-                    "strength": strength,
-                }
+            wind = {
+                "speed": round(float(reading.speed)),
+                "gust": None if reading.gust is None else round(float(reading.gust)),
+                "strong_gust": reading.gust is not None and float(reading.gust) >= constants.strong_gust_speed,
+                "degrees": None if reading.direction is None else round(float(reading.direction)),
+                "strength": constants.wind_strength(reading.speed, reading.gust, reading.percentile_90),
+            }
 
         weather_by_hour[hour] = {
             "night": assistant.daylight_minutes(hour_number, hour_number, sunrise, sunset) < 30,
@@ -190,6 +189,12 @@ def _weather_for_hour_boxes(report: assistant.ForecastReport) -> dict[time, dict
             "wind": wind,
         }
     return weather_by_hour
+
+
+def _windiest_hour_wind(hours: list[dict]) -> Optional[dict]:
+    winds = [hour["weather"]["wind"] for hour in hours if hour["weather"]["wind"] is not None]
+    strength_order = [constants.CALM, constants.MODERATE, constants.STRONG]
+    return max(winds, key=lambda wind: (strength_order.index(wind["strength"]), wind["speed"]), default=None)
 
 
 def forecast_payload(report: assistant.ForecastReport) -> dict:
@@ -206,17 +211,20 @@ def forecast_payload(report: assistant.ForecastReport) -> dict:
                 "temperature": _temperature(report["temperatures"][key]["avg_temperature"]),
                 "icon": _symbol_icon(report["temperatures"][key].get("symbol_code")),
                 "hours": hours,
+                "wind": _windiest_hour_wind(hours),
             }
 
     # visible for 21-05
     night = report["night"]
     if night:
+        night_hours = _period_hours(night["hourly_temperatures"], time(0), None, report["from_hour"], weather_by_hour)
         night_tile = {
             "label": "Night",
             "temperature": _temperature(night["avg_temperature"]),
             "icon": _symbol_icon(night["symbol_code"]),
             # after 21 these are tomorrow's hours: today's weather for them is cut off, so only "night" is set
-            "hours": _period_hours(night["hourly_temperatures"], time(0), None, report["from_hour"], weather_by_hour),
+            "hours": night_hours,
+            "wind": _windiest_hour_wind(night_hours),
         }
         after_midnight = report["local_now"].hour < 5
         temperatures = {"night": night_tile, **temperatures} if after_midnight else {**temperatures, "night": night_tile}

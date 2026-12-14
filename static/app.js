@@ -245,6 +245,13 @@ function periodTiles(now, temperatures) {
   for (const period of Object.values(temperatures || {})) {
     const value = period.temperature === null ? 'no data' : `${period.temperature}°`;
     const tile = periodTile(period.label, period.icon, value, '');
+    if (period.wind) {
+      const wind = document.createElement('span');
+      wind.className = 'period-tile-wind';
+      wind.dataset.strength = period.wind.strength;
+      appendWindReading(wind, period.wind);
+      tile.append(wind);
+    }
     if (period.hours && period.hours.length) {
       tile.setAttribute('aria-expanded', 'false');
       tile.onclick = () => {
@@ -347,6 +354,7 @@ function weatherHourBoxes(hours) {
     if (weather.precipitation) box.classList.add(weather.precipitation);
     if (weather.unsure) box.classList.add('unsure');
     if (weather.sky && !weather.precipitation) box.classList.add(weather.sky);
+    if (weather.night && !weather.sky && !weather.precipitation) box.classList.add('cloudy');
 
     const time = document.createElement('span');
     time.className = 'hour-label';
@@ -355,22 +363,21 @@ function weatherHourBoxes(hours) {
     value.textContent = hour.temperature === null ? '–' : `${hour.temperature}°`;
     box.append(time, value);
 
-    if (windLine) {
-      const wind = document.createElement('span');
-      wind.className = 'hour-wind';
-      if (weather.wind) {
-        wind.dataset.strength = weather.wind.strength;
-        if (weather.wind.degrees !== null) wind.append(windArrow(weather.wind.degrees));
-        wind.append(weather.wind.gust === null ? `${weather.wind.speed}` : `${weather.wind.speed}(${weather.wind.gust})`);
-      }
-      box.append(wind);
-    }
-
     if (amountLine) {
       const amount = document.createElement('span');
       amount.className = 'hour-amount';
       amount.textContent = weather.amount || '';
       box.append(amount);
+    }
+
+    if (windLine) {
+      const wind = document.createElement('span');
+      wind.className = 'hour-wind';
+      if (weather.wind) {
+        wind.dataset.strength = weather.wind.strength;
+        appendWindReading(wind, weather.wind);
+      }
+      box.append(wind);
     }
     panel.append(box);
   });
@@ -392,6 +399,17 @@ function windArrow(degrees) {
   arrow.style.transform = `rotate(${degrees}deg)`;
   arrow.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 1v9M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return arrow;
+}
+
+// arrow, then speed(gust), with strong gusts in bold
+function appendWindReading(element, wind) {
+  if (wind.degrees !== null) element.append(windArrow(wind.degrees));
+  element.append(`${wind.speed}`);
+  if (wind.gust !== null) {
+    const gust = document.createElement(wind.strong_gust ? 'strong' : 'span');
+    gust.textContent = `(${wind.gust})`;
+    element.append(gust);
+  }
 }
 
 function windStrip(groups) {
@@ -1010,6 +1028,7 @@ async function showSubscriptionOptions() {
     updatePushSummary();
 
     isAdminUser = isAdmin;
+    document.body.classList.toggle('admin-user', isAdmin);
     if (!isAdmin) return;
     els.testButton.hidden = false;
     els.testButton.disabled = false;

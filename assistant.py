@@ -408,15 +408,15 @@ def forecast_for_area(area_obj: area.Area, day: str = "today") -> ForecastReport
         night_temperatures = {
             hour: temperature
             for hour, temperature in db_connector.hourly_temperatures(area_obj, next_day).items()
-            if hour.hour < 6
+            if hour.hour < 5
         }
         night_symbols = db_connector.hourly_symbols(area_obj, next_day)
     if day == "today" and local_now.hour < 5:
-        night_temperatures = {hour: temperature for hour, temperature in hourly_temperatures.items() if hour.hour < 6}
+        night_temperatures = {hour: temperature for hour, temperature in hourly_temperatures.items() if hour.hour < 5}
         night_symbols = symbols
 
     night = None
-    averaged_hours = [hour.hour for hour in sorted(night_temperatures) if hour.hour < 5]
+    averaged_hours = [hour.hour for hour in sorted(night_temperatures)]
     if averaged_hours:
         night = NightForecast(
             avg_temperature=round(mean(night_temperatures[time(hour)] for hour in averaged_hours), 1),

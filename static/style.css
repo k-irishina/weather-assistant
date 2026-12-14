@@ -1136,10 +1136,33 @@ body.glitter-mode #about-toggle.has-news::after {
 
 button.period-tile[aria-expanded="true"] {
   background: color-mix(in srgb, var(--ink) 11%, transparent);
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 25%);
+}
+
+@media (prefers-color-scheme: dark) {
+  button.period-tile[aria-expanded="true"] {
+    background-color: rgb(0 0 0 / 22%);
+    box-shadow: inset 0 2px 8px rgb(0 0 0 / 60%);
+  }
 }
 
 .period-tile-label {
   font-size: .9rem;
+}
+
+.period-tile-wind {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0 .45rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  line-height: 1.4rem;
+  white-space: nowrap;
+  background-color: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+body:not(.admin-user) .period-tile-wind {
+  display: none;
 }
 
 .period-tile-value {
@@ -1309,11 +1332,13 @@ div.period-tile .period-tile-value {
   white-space: nowrap;
 }
 
-.hour-wind[data-strength="moderate"] {
+.hour-wind[data-strength="moderate"],
+.period-tile-wind[data-strength="moderate"] {
   background-color: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
-.hour-wind[data-strength="strong"] {
+.hour-wind[data-strength="strong"],
+.period-tile-wind[data-strength="strong"] {
   background-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
